@@ -284,7 +284,7 @@ function freqTxt(it){
 
 /* ================= État de l'écran ================= */
 const T = new Date();
-let S = {view:'year', y:T.getFullYear(), m:T.getMonth(), sel:today(), tab:'rev', sheet:null};
+let S = {view:'year', y:T.getFullYear(), m:T.getMonth(), sel:today(), tab:null, sheet:null};   // tab : null = onglets fermés
 
 function render(){
   $('#app').innerHTML = (S.view==='year' ? yearView() : monthView()) + tabsView();
@@ -344,7 +344,7 @@ function monthView(){
 
 function tabsView(){
   const seg = `<div class="seg">${[['rev','Revenus'],['chg','Charges'],['mel','Mélanie']].map(([k,l])=>`<button class="${S.tab===k?'on':''}" data-a="tab" data-t="${k}">${l}</button>`).join('')}</div>`;
-  return seg + (S.tab==='mel' ? melView() : listView());
+  return seg + (!S.tab ? '' : S.tab==='mel' ? melView() : listView());
 }
 
 function listView(){
@@ -515,7 +515,7 @@ document.addEventListener('click', async e=>{
     case 'pm': S.m--; if(S.m<0){ S.m=11; S.y--; } S.sel = iso(S.y,S.m,1); break;
     case 'nm': S.m++; if(S.m>11){ S.m=0; S.y++; } S.sel = iso(S.y,S.m,1); break;
     case 'sd': S.sel = b.dataset.d; break;
-    case 'tab': S.tab = b.dataset.t; break;
+    case 'tab': S.tab = S.tab===b.dataset.t ? null : b.dataset.t; break;   // re-cliquer ferme l'onglet
     case 'new': openEditor(null); return;
     case 'ed': { const it = D.items.find(x=>x.id===b.dataset.id); if(it){ S.tab = it.type; S.sheet = null; openEditor(it); } return; }
     case 'occ': S.sheet = {kind:'occ', id:b.dataset.id, nom:b.dataset.nom}; break;
