@@ -334,7 +334,7 @@ function monthView(){
   return `<div class="bar"><button class="link" data-a="back">${CHEV_L}<span>${y}</span></button></div>
   <div class="title"><span>${MOIS[m]}</span><span class="chev"><button data-a="pm" aria-label="Mois précédent">${CHEV_L}</button><button data-a="nm" aria-label="Mois suivant">${CHEV_R}</button></span></div>
   <div class="cal"><div class="wd">${JOURS.map(j=>`<div>${j}</div>`).join('')}</div><div class="days">${days}</div></div>
-  ${selIn ? `<div class="sh">${dLong(S.sel)}</div><div class="group">${dayOcc.length ? dayOcc.map(occRow).join('') : '<div class="empty">Rien ce jour-là.</div>'}</div><div class="foot">Coche le rond quand l'opération est passée sur ton compte. Touche-la pour la déplacer ou l'annuler cette fois-ci.</div>` : ''}
+  ${selIn ? `<div class="sh">${dLong(S.sel)}</div><div class="group">${dayOcc.length ? dayOcc.map(o=>occRow(o)).join('') : '<div class="empty">Rien ce jour-là.</div>'}<button class="row addrow" data-a="newday" data-t="chg">Ajouter une dépense ce jour</button><button class="row addrow" data-a="newday" data-t="rev">Ajouter un revenu ce jour</button></div><div class="foot">Coche le rond quand l'opération est passée sur ton compte. Touche-la pour la déplacer ou l'annuler cette fois-ci.</div>` : ''}
   <div class="sh">${MOIS[m]} ${y}</div>
   <div class="group sum">
     <div class="row"><div class="l">Revenus</div><div class="v pos">+${eur(rev)}</div></div>
@@ -388,10 +388,10 @@ function melView(){
 }
 
 /* ================= Fiche d'un revenu / d'une charge ================= */
-function openEditor(it){
+function openEditor(it, preset){
   const t = today();
   S.sheet = !it
-    ? {kind:'item', isNew:true, id:uid(), type:S.tab, label:'', freq:'month', day:'', wd:wdOf(t), who:'G', amount:'', start:t, end:'', extra:[]}
+    ? Object.assign({kind:'item', isNew:true, id:uid(), type:S.tab==='rev'?'rev':'chg', label:'', freq:'month', day:'', wd:wdOf(t), who:'G', amount:'', start:t, end:'', extra:[]}, preset||{})
     : {kind:'item', isNew:false, id:it.id, type:it.type, label:it.label, freq:it.freq, day:it.day?String(it.day):'', wd:it.wd??wdOf(it.start), who:it.who||'G', amount:String(it.paliers[0].amount).replace('.',','), start:it.start, end:it.end||'', extra:it.paliers.slice(1).map(p=>({from:p.from, amount:String(p.amount).replace('.',',')}))};
   render();
 }
@@ -521,6 +521,7 @@ document.addEventListener('click', async e=>{
     case 'sd': S.sel = b.dataset.d; break;
     case 'tab': S.tab = S.tab===b.dataset.t ? null : b.dataset.t; break;   // re-cliquer ferme l'onglet
     case 'new': openEditor(null); return;
+    case 'newday': { const t = b.dataset.t; openEditor(null, {type:t, freq:'once', start:S.sel, wd:wdOf(S.sel), day:String(+S.sel.slice(8))}); return; }
     case 'ed': { const it = D.items.find(x=>x.id===b.dataset.id); if(it){ S.tab = it.type; S.sheet = null; openEditor(it); } return; }
     case 'occ': S.sheet = {kind:'occ', id:b.dataset.id, nom:b.dataset.nom}; break;
     case 'movesave': { const v = ($('#m-date')||{}).value, key = S.sheet.id+'|'+S.sheet.nom;
