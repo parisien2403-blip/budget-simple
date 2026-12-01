@@ -385,9 +385,10 @@ function balanceAt(D2){
 function balView(){
   if(!D.solde) return `<button class="hero" data-a="solde"><div class="k">Mon compte</div><div class="set" style="margin-top:6px">Indique le solde de ton compte pour voir ton solde du jour et ton solde au 24 ›</div></button>`;
   const t = today(), [y,m,d] = t.split('-').map(Number);
-  const d24 = d <= 24 ? iso(y, m-1, 24) : iso(y, m, 24);
+  // Dans la vue d'un mois : le 24 de ce mois-là. Sinon : le prochain 24.
+  const d24 = S.screen==='home' && S.view!=='year' ? iso(S.y, S.m, 24) : d <= 24 ? iso(y, m-1, 24) : iso(y, m, 24);
   const b1 = balanceAt(t), b2 = balanceAt(d24);
-  return `<button class="hero" data-a="solde"><div class="k">Solde du jour</div><div class="v">${eur(b1)}</div><div class="row2"><span>Solde au ${dShort(d24).replace(/ \d{4}$/,'')}</span><b>${eur(b2)}</b></div></button>`;
+  return `<button class="hero" data-a="solde"><div class="k">Solde du jour</div><div class="v">${eur(b1)}</div><div class="row2"><span>Solde au ${d24.slice(0,4)==String(y) ? dShort(d24).replace(/ \d{4}$/,'') : dShort(d24)}</span><b>${eur(b2)}</b></div></button>`;
 }
 function soldeInner(){
   const s = S.sheet;
