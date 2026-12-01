@@ -129,6 +129,7 @@ function load(){
   d.moves = d.moves || {};          // opérations déplacées : "id|date prévue" -> nouvelle date
   if(d.pct == null) d.pct = 26.803;
   d.paid = d.paid || {};
+  d.adj = d.adj || [];              // corrections manuelles de ce que Mélanie doit : {id, month:'AAAA-MM', label, amount(+/-)}
   if(!d.melStart){ const t = new Date(); d.melStart = t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-01'; } // remboursement auto à partir de ce mois            // ce que Mélanie a réellement payé : 'AAAA-MM' -> montant // part de Mélanie dans les charges Famille (%)
   d.items.forEach(it=>{ it.freq = it.freq || 'month'; it.who = it.who || 'G'; });
   return d;
@@ -255,16 +256,18 @@ function soldeInner(){
 function melanieMonth(y, m){
   // charges partagées (+) et revenus 50/50 (− la moitié, déduite de ce qu'elle doit)
   const L = occMonth(y, m, false).filter(o=>!o.skipped && share(o.it)!==0).map(o=>({...o, part: r2(o.amount*share(o.it))}));
-  const total = r2(L.reduce((s,o)=>s+o.part, 0));
-  const rep = carry(y, m), key = iso(y,m,1).slice(0,7);
-  return {L, total, rep, due: r2(total + rep), paid: D.paid[key], key};
+  const key = iso(y,m,1).slice(0,7);
+  const A = D.adj.filter(a=>a.month===key);
+  const total = r2(L.reduce((s,o)=>s+o.part, 0) + A.reduce((s,a)=>s+a.amount, 0));
+  const rep = carry(y, m);
+  return {L, A, total, rep, due: r2(total + rep), paid: D.paid[key], key};
 }
 // Report : si le mois d'avant elle a payé plus (ou moins) que ce qu'elle devait au final, la différence passe sur ce mois
 function carry(y, m, depth=0){
   if(depth > 36) return 0;
   const p = new Date(y, m-1, 1), py = p.getFullYear(), pm = p.getMonth(), pk = iso(py,pm,1).slice(0,7);
   if(D.paid[pk] == null) return 0;
-  const prev = occMonth(py, pm, false).filter(o=>!o.skipped && share(o.it)!==0).reduce((s,o)=>s + r2(o.amount*share(o.it)), 0);
+  const prev = occMonth(py, pm, false).filter(o=>!o.skipped && share(o.it)!==0).reduce((s,o)=>s + r2(o.amount*share(o.it)), 0) + D.adj.filter(a=>a.month===pk).reduce((s,a)=>s+a.amount, 0);
   return r2(prev + carry(py, pm, depth+1) - D.paid[pk]);
 }
 function freqTxt(it){
@@ -282,7 +285,7 @@ function render(){
   const tEl = document.querySelector('#app .title'); if(tEl) tEl.insertAdjacentHTML('afterend', balView());
   const ex = document.querySelector('.sheet');
   if(!S.sheet){ ex?.remove(); return; }
-  const inner = S.sheet.kind==='occ' ? occInner() : S.sheet.kind==='solde' ? soldeInner() : S.sheet.kind==='paid' ? paidInner() : sheetInner();
+  const inner = S.sheet.kind==='occ' ? occInner() : S.sheet.kind==='solde' ? soldeInner() : S.sheet.kind==='paid' ? paidInner() : S.sheet.kind==='adj' ? adjInner() : sheetInner();
   if(ex){ const p = ex.querySelector('.p'), sc = p.scrollTop; p.innerHTML = inner; p.scrollTop = sc; }
   else document.body.insertAdjacentHTML('beforeend', `<div class="sheet"><div class="bg" data-a="cancel"></div><div class="p">${inner}</div></div>`);
 }
@@ -350,19 +353,24 @@ function listView(){
 }
 
 function melView(){
-  const {y, m} = S, {L, total, rep, due, paid} = melanieMonth(y, m);
+  const {y, m} = S, {L, A, total, rep, due, paid} = melanieMonth(y, m);
   const prevName = MOIS[(m+11)%12].toLowerCase();
   const rate = it => it.who==='M' ? '100 %' : it.who==='H' ? '50 %' : pctTxt();
   const nC = L.filter(o=>o.part>0).length, nR = L.length - nC;
   return `<div class="group"><div class="row"><button class="link" data-a="pm" aria-label="Mois précédent">${CHEV_L}</button><div class="l" style="text-align:center;font-weight:600">${MOIS[m]} ${y}</div><button class="link" data-a="nm" aria-label="Mois suivant">${CHEV_R}</button></div></div>
-  <div class="group sum"><div class="row"><div class="l"><b>Mélanie te doit</b><div class="s">${nC} charge${nC>1?'s':''} partagée${nC>1?'s':''}${nR?` · ${nR} revenu${nR>1?'s':''} 50/50 déduit${nR>1?'s':''}`:''}</div></div><div class="v" style="color:#DB2777;font-size:22px"><b>${eur(rep ? due : total)}</b></div></div>
+  <div class="group sum"><div class="row"><div class="l"><b>Mélanie te doit</b><div class="s">${nC} charge${nC>1?'s':''} partagée${nC>1?'s':''}${A.length?` · ${A.length} ajoutée${A.length>1?'s':''}`:''}${nR?` · ${nR} revenu${nR>1?'s':''} 50/50 déduit${nR>1?'s':''}`:''}</div></div><div class="v" style="color:#DB2777;font-size:22px"><b>${eur(rep ? due : total)}</b></div></div>
     ${rep ? `<div class="row"><div class="l">Charges du mois</div><div class="v">${eur(total)}</div></div>
     <div class="row"><div class="l">Report de ${prevName}<div class="s">${rep<0 ? 'elle avait payé '+eur(-rep)+' de trop' : 'il manquait '+eur(rep)}</div></div><div class="v ${rep<0?'pos':''}">${rep<0?'−'+eur(-rep):'+'+eur(rep)}</div></div>` : ''}
     ${paid!=null
       ? `<button class="row" data-a="paid"><div class="l">Payé par Mélanie ✓</div><div class="v pos">${eur(paid)}</div>${ROW_CH}</button>`
       : `<button class="row addrow" data-a="paid">Mélanie a payé ce mois</button>`}</div>
   ${L.length ? `<div class="group">${L.map(o=>`<div class="row"><div class="l">${esc(o.it.label)}${pill(o.it)}<div class="s">${dDay(o.date)} · ${o.part<0?'revenu · ':''}${rate(o.it)} de ${eur(o.amount)}</div></div><div class="v ${o.part<0?'pos':''}">${o.part<0?'−'+eur(-o.part):eur(o.part)}</div></div>`).join('')}</div>
-    <div class="group"><button class="row addrow" data-a="sharemel" style="justify-content:center">Envoyer le récapitulatif à Mélanie</button></div>` : '<div class="foot" style="margin-top:0">Rien à partager ce mois-ci.</div>'}
+    ` : '<div class="foot" style="margin-top:0">Aucune charge partagée ce mois-ci.</div>'}
+  <div class="sh">Opérations ajoutées</div>
+  <div class="group">${A.map(a=>`<button class="row" data-a="adjed" data-id="${a.id}"><div class="l">${esc(a.label)}<div class="s">${a.amount<0?'à déduire':'elle te doit'}</div></div><div class="v ${a.amount<0?'pos':''}">${a.amount<0?'−'+eur(-a.amount):eur(a.amount)}</div>${ROW_CH}</button>`).join('')}
+    <button class="row addrow" data-a="adjnew">Ajouter une opération</button></div>
+  <div class="foot">Pour corriger ce qu'elle te doit ce mois-ci (dépenses oubliées, avance…). Ça ne change pas ton budget.</div>
+  ${L.length || A.length ? '<div class="group"><button class="row addrow" data-a="sharemel" style="justify-content:center">Envoyer le récapitulatif à Mélanie</button></div>' : ''}
   <div class="foot" style="margin-top:0">Ce montant est ajouté automatiquement à tes revenus le 1er du mois. Pour le décaler (salaire le 2 ou le 3), touche-le dans le calendrier.</div>
   <div class="sh">Réglage</div>
   <div class="group"><div class="row f"><label for="pct">Part Famille</label><input id="pct" inputmode="decimal" value="${String(D.pct).replace('.',',')}"><span style="color:var(--sec)">%</span></div></div>
@@ -468,11 +476,23 @@ function paidInner(){
     <div class="foot">Ce qu'elle t'a réellement versé pour ce mois. Si une charge change après son paiement (annulée, ajoutée…), la différence passe sur le mois suivant.</div>
     ${s.exists ? '<div class="group"><button class="row danger" data-a="paiddel">Effacer ce paiement</button></div>' : ''}`;
 }
+function adjInner(){
+  const s = S.sheet;
+  return `<div class="grab"></div>
+    <div class="nav"><button class="link" data-a="cancel">Annuler</button><b>${s.isNew?'Nouvelle opération':'Opération'}</b><button class="link r" data-a="adjsave">${s.isNew?'Ajouter':'OK'}</button></div>
+    <div class="group" style="margin-top:8px">
+      <div class="row f"><label for="a-label">Libellé</label><input id="a-label" placeholder="ex. Courses 28 nov." value="${esc(s.label)}"></div>
+      <div class="row f"><label for="a-amount">Montant</label><input id="a-amount" inputmode="decimal" placeholder="0,00 €" value="${esc(s.amount)}"></div>
+    </div>
+    <div style="margin-bottom:10px">${segH('adjsign', [['+','Elle me doit'],['-','À déduire']], s.sign)}</div>
+    <div class="foot" style="margin-top:6px">Compté dans ce qu'elle te doit en ${MOIS[S.m].toLowerCase()} ${S.y}. Mets le montant de sa part (ex. la moitié pour une dépense 50/50).</div>
+    ${s.isNew ? '' : '<div class="group"><button class="row danger" data-a="adjdel">Supprimer cette opération</button></div>'}`;
+}
 function melText(){
-  const {L, total, rep, due} = melanieMonth(S.y, S.m);
+  const {L, A, total, rep, due} = melanieMonth(S.y, S.m);
   const rate = it => it.who==='M' ? '100 %' : it.who==='H' ? '50 %' : pctTxt();
   const end = rep ? ['', `Charges du mois : ${eur(total)}`, `Report de ${MOIS[(S.m+11)%12].toLowerCase()} : ${rep<0?'−'+eur(-rep):'+'+eur(rep)}`, `Total à payer : ${eur(due)}`] : ['', `Total : ${eur(total)}`];
-  return [`Ce que tu me dois — ${MOIS[S.m]} ${S.y}`, '', ...L.map(o=>o.part<0 ? `• ${dShort(o.date)} ${o.it.label} (revenu) : 50 % de ${eur(o.amount)} = −${eur(-o.part)}` : `• ${dShort(o.date)} ${o.it.label} : ${rate(o.it)} de ${eur(o.amount)} = ${eur(o.part)}`)].concat(end).join('\n');
+  return [`Ce que tu me dois — ${MOIS[S.m]} ${S.y}`, '', ...L.map(o=>o.part<0 ? `• ${dShort(o.date)} ${o.it.label} (revenu) : 50 % de ${eur(o.amount)} = −${eur(-o.part)}` : `• ${dShort(o.date)} ${o.it.label} : ${rate(o.it)} de ${eur(o.amount)} = ${eur(o.part)}`)].concat(A.map(a=>`• ${a.label} : ${a.amount<0?'−'+eur(-a.amount):eur(a.amount)}`), end).join('\n');
 }
 
 /* ================= Actions ================= */
@@ -501,6 +521,15 @@ document.addEventListener('click', async e=>{
     case 'paidsave': { const v = num(($('#p-amount')||{}).value); if(isNaN(v)){ toast('Indique un montant'); return; }
       D.paid[iso(S.y,S.m,1).slice(0,7)] = r2(v); save(); S.sheet = null; toast('Paiement enregistré'); break; }
     case 'paiddel': delete D.paid[iso(S.y,S.m,1).slice(0,7)]; save(); S.sheet = null; toast('Paiement effacé'); break;
+    case 'adjnew': S.sheet = {kind:'adj', isNew:true, id:uid(), label:'', amount:'', sign:'+'}; break;
+    case 'adjed': { const a = D.adj.find(x=>x.id===b.dataset.id); if(!a) return; S.sheet = {kind:'adj', isNew:false, id:a.id, label:a.label, amount:String(Math.abs(a.amount)).replace('.',','), sign:a.amount<0?'-':'+'}; break; }
+    case 'adjsign': S.sheet.label = ($('#a-label')||{}).value ?? S.sheet.label; S.sheet.amount = ($('#a-amount')||{}).value ?? S.sheet.amount; S.sheet.sign = b.dataset.v; break;
+    case 'adjsave': { const label = (($('#a-label')||{}).value||'').trim(), v = num(($('#a-amount')||{}).value);
+      if(!label){ toast('Indique un libellé'); return; } if(isNaN(v) || v<=0){ toast('Indique un montant'); return; }
+      const a = {id:S.sheet.id, month:iso(S.y,S.m,1).slice(0,7), label, amount: r2(S.sheet.sign==='-' ? -v : v)};
+      const i = D.adj.findIndex(x=>x.id===a.id); if(i>=0){ a.month = D.adj[i].month; D.adj[i] = a; } else D.adj.push(a);
+      save(); S.sheet = null; toast('Opération enregistrée'); break; }
+    case 'adjdel': D.adj = D.adj.filter(x=>x.id!==S.sheet.id); save(); S.sheet = null; toast('Supprimée'); break;
     case 'moveback': delete D.moves[S.sheet.id+'|'+S.sheet.nom]; save(); S.sheet = null; toast('Remise à sa date prévue'); break;
     case 'solde': S.sheet = {kind:'solde', amount: D.solde ? String(D.solde.amount).replace('.',',') : '', date: D.solde ? D.solde.date : today()}; break;
     case 'soldesave': { const v = num(($('#b-amount')||{}).value), dt = ($('#b-date')||{}).value;
