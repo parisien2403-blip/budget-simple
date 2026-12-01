@@ -239,6 +239,7 @@ function load(){
   d.paid = d.paid || {};
   d.adj = d.adj || [];
   d.done = d.done || {};
+  d.imgs = d.imgs || {};            // tes images perso (icônes, logo) : id -> image
   d.whos = d.whos || {};            // « pour qui » changé pour une seule fois : "id|date prévue" -> G/M/H/F
   d.hide = d.hide || {};            // opérations supprimées de la liste (une seule fois)
   d.amts = d.amts || {};            // montant changé une seule fois : 'id|date prévue' -> montant            // opérations cochées comme passées : 'id|date prévue' -> true              // corrections manuelles de ce que Mélanie doit : {id, month:'AAAA-MM', label, amount(+/-)}
@@ -281,6 +282,7 @@ const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const dLong = s => { const [y,m,d]=s.split('-').map(Number); return d+' '+MOIS[m-1].toLowerCase()+' '+y; };
 const dShort = s => { const [y,m,d]=s.split('-').map(Number); return d+' '+ABR[m-1]+' '+y; };
 const dDay = s => { const [y,m,d]=s.split('-').map(Number); return JSEM[wdOf(s)]+' '+d+' '+ABR[m-1]; };
+const LOGO = () => D.imgs.logo || 'icon-192.png';
 const SIMPLE = () => !!D.simple;                 // version simplifiée : pas de partage, solde au dernier jour du mois
 const endDay = (y,m) => SIMPLE() ? dim(y,m) : 24;
 const pctTxt = () => String(D.pct).replace('.',',')+' %';
@@ -332,6 +334,7 @@ const GUESS = [[/dette|huissier|recouvrement|[ée]ch[ée]ancier/i,'dettes'],[/sa
 const icoKey = it => it.ico ? (it.ico==='none' ? null : it.ico) : ((GUESS.find(([r])=>r.test(it.label||''))||[])[1] || 't:auto');
 const initials = l => (l||'?').replace(/[^\p{L}\p{N} ]/gu,' ').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase() || '?';
 function icoHTML(k, label, cls='ico'){
+  if(k && k.startsWith('img:')) return D.imgs[k.slice(4)] ? `<img class="${cls}" src="${D.imgs[k.slice(4)]}" alt="">` : '';
   const x = ICO_BY[k]; if(!x) return '';
   if(!k.startsWith('t:')) return `<img class="${cls}" src="ico/${k}.png" alt="">`;
   const txt = k==='t:auto' ? initials(label) : x[2];
@@ -445,7 +448,7 @@ function render(){
     if(desk && c2) c2.insertAdjacentHTML('afterbegin', balView());
     else { const tEl = document.querySelector('#app .title'); if(tEl) tEl.insertAdjacentHTML('afterend', S.view==='year' && desk ? '<div class="yearhero">'+balView()+'</div>' : balView()); }
   }
-  let bar = document.querySelector('#app .bar'); const BRAND = '<div class="brandm"><img src="icon-192.png" alt=""><span>Budget</span></div>';
+  let bar = document.querySelector('#app .bar'); const BRAND = '<div class="brandm"><img src="'+LOGO()+'" alt=""><span>Budget</span></div>';
   if(bar && !desk && bar.children.length){ bar.insertAdjacentHTML('beforebegin', '<div class="bar brandbar">'+BRAND+'</div>'); bar = bar.previousElementSibling; }
   else if(bar && !desk) bar.insertAdjacentHTML('afterbegin', BRAND);
   if(bar && !desk) bar.insertAdjacentHTML('beforeend', `<button class="lay" data-a="layout" aria-label="Passer au format PC">${LAY_ICO(false)}</button>`);
@@ -531,13 +534,16 @@ function tabBar(){
   return `<nav class="tabbar"><div class="in">${TABS().map(([k,l])=>`<button class="${S.screen===k?'on':''}" data-a="go" data-s="${k}">${ICO[k]}<span>${l}</span></button>`).join('')}</div></nav>`;
 }
 function sideBar(){
-  return `<aside class="side"><div class="brand"><img src="icon-192.png" alt=""><span>Budget</span></div>${TABS().map(([k,l])=>`<button class="nav-i${S.screen===k?' on':''}" data-a="go" data-s="${k}">${ICO[k]}<span>${l}</span></button>`).join('')}<div class="sp"></div><button class="nav-i" data-a="layout" title="Format téléphone">${LAY_ICO(true)}<span>Format téléphone</span></button></aside>`;
+  return `<aside class="side"><div class="brand"><img src="${LOGO()}" alt=""><span>Budget</span></div>${TABS().map(([k,l])=>`<button class="nav-i${S.screen===k?' on':''}" data-a="go" data-s="${k}">${ICO[k]}<span>${l}</span></button>`).join('')}<div class="sp"></div><button class="nav-i" data-a="layout" title="Format téléphone">${LAY_ICO(true)}<span>Format téléphone</span></button></aside>`;
 }
 function screenTitle(t, plus){ return `<div class="bar"></div><div class="title"><span>${t}</span>${plus?'<button class="plus" data-a="new" aria-label="Ajouter">+</button>':''}</div>`; }
 function setView(){
   return screenTitle('Réglages') + `
   <div class="sh">Mon compte</div>
   <div class="group"><button class="row" data-a="solde"><div class="l">Solde de départ<div class="s">${D.solde ? eur(D.solde.amount)+' au '+dShort(D.solde.date) : 'pas encore indiqué'}</div></div>${ROW_CH}</button></div>
+  <div class="sh">Logo en haut de l'appli</div>
+  <div class="group"><label class="row"><img src="${LOGO()}" alt="" style="width:40px;height:40px;border-radius:${D.imgs.logo?'50%':'10px'};object-fit:cover;margin-right:12px"><div class="l">Choisir mon image<div class="s">Une photo de ta galerie, affichée en rond</div></div>${ROW_CH}<input type="file" accept="image/*" id="img-logo" hidden></label>
+  ${D.imgs.logo ? '<button class="row danger" data-a="logoreset">Remettre le logo d\'origine</button>' : ''}</div>
   <div class="sh">Version de l'appli</div>
   <div style="margin-bottom:24px">${segH('simple', [['0','Complète'],['1','Simplifiée']], SIMPLE()?'1':'0')}</div>
   <div class="foot">${SIMPLE() ? 'Simplifiée : solde en fin de mois, sans onglet Mélanie ni partage des dépenses.' : 'Complète : solde au 24, onglet Mélanie et partage des dépenses (Famille, 50/50…).'}</div>
@@ -627,7 +633,7 @@ function sheetInner(){
       <div class="row f"><label for="e-amount">Montant</label><input id="e-amount" inputmode="decimal" placeholder="0,00 €" value="${esc(s.amount)}"></div>
     </div>
     <div class="sh">Icône</div>
-    <div class="icopick">${(()=>{ const cur = s.ico || ((GUESS.find(([r])=>r.test(s.label||''))||[])[1]) || 't:auto'; return `<button class="ip${cur==='none'?' on':''}" data-a="ico" data-v="none" aria-label="Aucune"><span class="ico tx none">∅</span></button>` + ICONS.map(x=>`<button class="ip${cur===x[0]?' on':''}" data-a="ico" data-v="${x[0]}" title="${x[1]}">${icoHTML(x[0], s.label||x[1])}<i>${x[1]}</i></button>`).join(''); })()}</div>
+    <div class="icopick">${(()=>{ const cur = s.ico || ((GUESS.find(([r])=>r.test(s.label||''))||[])[1]) || 't:auto'; return `<button class="ip${cur==='none'?' on':''}" data-a="ico" data-v="none" aria-label="Aucune"><span class="ico tx none">∅</span></button>` + Object.keys(D.imgs).filter(id=>id!=='logo').map(id=>`<button class="ip${cur==='img:'+id?' on':''}" data-a="ico" data-v="img:${id}">${icoHTML('img:'+id,'')}<i>Mon image</i></button>`).join('') + ICONS.map(x=>`<button class="ip${cur===x[0]?' on':''}" data-a="ico" data-v="${x[0]}" title="${x[1]}">${icoHTML(x[0], s.label||x[1])}<i>${x[1]}</i></button>`).join('') + `<label class="ip"><span class="ico tx none">+</span><i>Mon image</i><input type="file" accept="image/*" id="img-ico" hidden></label>`; })()}</div>
     ${SIMPLE() ? '' : `<div class="sh">Pour qui ?</div><div style="margin-bottom:${s.type==='rev'?'8':'22'}px">${segH('who', s.type==='chg' ? [['G','Moi'],['M','Mélanie'],['H','50/50'],['F','Famille']] : [['G','Moi'],['H','50/50']], s.who)}</div>
     ${s.type==='rev' ? '<div class="foot" style="margin-top:0">50/50 : ne change rien à ton budget, mais la moitié est déduite de ce que Mélanie te doit.</div>' : ''}`}
     <div class="sh">Répétition</div>
@@ -1024,6 +1030,7 @@ document.addEventListener('click', async e=>{
     case 'rpm': { const d = new Date(S.rp.y, S.rp.m-1, 1); S.rp = {y:d.getFullYear(), m:d.getMonth()}; break; }
     case 'rnm': { const d = new Date(S.rp.y, S.rp.m+1, 1); S.rp = {y:d.getFullYear(), m:d.getMonth()}; break; }
     case 'reppdf': reportPdf(); return;
+    case 'logoreset': delete D.imgs.logo; save(); break;
     case 'shareapp': { const url = 'https://parisien2403-blip.github.io/budget-simple/';
       if(navigator.share) navigator.share({title:'Budget', text:'Notre appli Budget :', url}).catch(()=>{});
       else { navigator.clipboard && navigator.clipboard.writeText(url); toast('Lien copié'); } return; }
@@ -1034,7 +1041,19 @@ document.addEventListener('click', async e=>{
   }
   render();
 });
+// Image choisie dans la galerie : recadrée au centre, réduite et gardée dans tes données
+function pickImage(file, cb){
+  const r = new FileReader();
+  r.onload = () => { const im = new Image(); im.onload = () => {
+    const S2 = 192, c = document.createElement('canvas'); c.width = c.height = S2;
+    const s = Math.min(im.width, im.height), g = c.getContext('2d');
+    g.drawImage(im, (im.width-s)/2, (im.height-s)/2, s, s, 0, 0, S2, S2);
+    cb(c.toDataURL('image/jpeg', .85)); }; im.src = r.result; };
+  r.readAsDataURL(file);
+}
 document.addEventListener('change', e=>{
+  if(e.target.id==='img-ico' && e.target.files[0]){ readSheet(); pickImage(e.target.files[0], url=>{ const id = uid(); D.imgs[id] = url; save(); S.sheet.ico = 'img:'+id; render(); }); return; }
+  if(e.target.id==='img-logo' && e.target.files[0]){ pickImage(e.target.files[0], url=>{ D.imgs.logo = url; save(); render(); toast('Logo changé'); }); return; }
   if(e.target.id==='pct'){ const v = num(e.target.value); if(v>=0 && v<=100){ D.pct = v; save(); render(); toast('Part Famille : '+pctTxt()); } else { toast('Pourcentage entre 0 et 100'); render(); } }
 });
 
