@@ -135,7 +135,8 @@ function load(){
   if(d.pct == null) d.pct = 26.803;
   d.paid = d.paid || {};
   d.adj = d.adj || [];
-  d.done = d.done || {};            // opérations cochées comme passées : 'id|date prévue' -> true              // corrections manuelles de ce que Mélanie doit : {id, month:'AAAA-MM', label, amount(+/-)}
+  d.done = d.done || {};
+  d.amts = d.amts || {};            // montant changé une seule fois : 'id|date prévue' -> montant            // opérations cochées comme passées : 'id|date prévue' -> true              // corrections manuelles de ce que Mélanie doit : {id, month:'AAAA-MM', label, amount(+/-)}
   if(!d.melStart){ const t = new Date(); d.melStart = t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-01'; } // remboursement auto à partir de ce mois            // ce que Mélanie a réellement payé : 'AAAA-MM' -> montant // part de Mélanie dans les charges Famille (%)
   d.items.forEach(it=>{ it.freq = it.freq || 'month'; it.who = it.who || 'G'; });
   return d;
@@ -205,8 +206,9 @@ function occMonth(y, m, withMel = true){
       const mv = D.moves[it.id+'|'+nom], skipped = mv === 'skip';
       const date = skipped ? nom : (mv || nom);
       if(date < ms || date > me) continue;
-      const amt = amountAt(it, nom); if(amt == null) continue;
-      out.push({it, nom, date, amount:amt, moved: !skipped && date !== nom, skipped});
+      const base = amountAt(it, nom); if(base == null) continue;
+      const ov = D.amts[it.id+'|'+nom], amt = ov != null ? ov : base;
+      out.push({it, nom, date, amount:amt, base, changed: ov != null && ov !== base, moved: !skipped && date !== nom, skipped});
     }
   }
   if(withMel) for(let k=-1; k<=1; k++){
@@ -228,7 +230,7 @@ function balanceAt(D2){
   for(const it of D.items) for(const nom of nominalDates(it, a, b)){
     const mv = D.moves[it.id+'|'+nom]; if(mv === 'skip') continue;
     const date = mv || nom;
-    if(date > lo && date <= hi){ const amt = amountAt(it, nom); if(amt != null) sum += it.type==='rev' ? amt : -amt; }
+    if(date > lo && date <= hi){ const ov = D.amts[it.id+'|'+nom], amt = ov != null ? ov : amountAt(it, nom); if(amt != null) sum += it.type==='rev' ? amt : -amt; }
   }
   // remboursements de Mélanie (le 1er, ou à la date où tu les as déplacés)
   for(let k = -1, d0 = new Date(ly, lm-1, 1); ; k++){
@@ -311,7 +313,7 @@ function yearView(){
 const CHECK = '<svg viewBox="0 0 14 14"><path d="M2.5 7.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 function occRow(o, withDate){
   const rev = o.it.type==='rev', k = o.it.id+'|'+o.nom, done = !!D.done[k];
-  const sub = [withDate ? dDay(o.date) : (rev ? 'Revenu' : 'Charge'), done ? 'passée' : '', o.skipped ? 'annulée cette fois-ci' : '', o.moved ? 'déplacée (prévue le '+dShort(o.nom)+')' : ''].filter(Boolean).join(' · ');
+  const sub = [withDate ? dDay(o.date) : (rev ? 'Revenu' : 'Charge'), done ? 'passée' : '', o.skipped ? 'annulée cette fois-ci' : '', o.moved ? 'déplacée (prévue le '+dShort(o.nom)+')' : '', o.changed ? 'montant changé (prévu '+eur(o.base)+')' : ''].filter(Boolean).join(' · ');
   return `<div class="row${done?' done':''}" style="${o.skipped?'opacity:.5':''}">${o.skipped ? '<span style="width:24px;flex:none"></span>' : `<button class="chk${done?' on':''}" data-a="tick" data-k="${k}" aria-label="${done?'Décocher':'Cocher comme passée'}">${done?CHECK:''}</button>`}<button class="rowb" data-a="occ" data-id="${o.it.id}" data-nom="${o.nom}"><div class="l"><span class="lb">${esc(o.it.label)}</span>${pill(o.it)}<div class="s">${sub}</div></div><div class="v ${rev?'pos':'neg'}" style="${o.skipped?'text-decoration:line-through':''}${done?';opacity:.6':''}">${rev?'+':'−'}${eur(o.amount)}</div>${ROW_CH}</button></div>`;
 }
 
@@ -463,12 +465,14 @@ function occInner(){
   return `<div class="grab"></div>
     <div class="nav"><button class="link" data-a="cancel">Annuler</button><b>${esc(it.label)}</b><button class="link r" data-a="movesave">OK</button></div>
     <div class="group" style="margin-top:8px">
-      <div class="row"><div class="l">Montant</div><div class="v ${it.type==='rev'?'pos':'neg'}">${eur(it.virtual ? melAmount(s.nom) : amountAt(it, s.nom))}</div></div>
+      ${it.virtual ? `<div class="row"><div class="l">Montant</div><div class="v pos">${eur(melAmount(s.nom))}</div></div>`
+        : `<div class="row f"><label for="m-amount">Montant</label><input id="m-amount" inputmode="decimal" value="${String(D.amts[key] ?? amountAt(it, s.nom)).replace('.',',')}"></div>
+           ${D.amts[key]!=null ? `<div class="row"><div class="l">Montant prévu</div><div class="v" style="color:var(--sec)">${eur(amountAt(it, s.nom))}</div></div>` : ''}`}
       <div class="row"><div class="l">Prévue le</div><div class="v" style="color:var(--sec)">${dDay(s.nom)}</div></div>
       <div class="row f"><label for="m-date">Nouvelle date</label><input type="date" id="m-date" value="${cur}"></div>
     </div>
-    <div class="foot">Ne change que cette fois-ci. Les autres ${it.freq==='week'?'semaines':'mois'} restent à leur date habituelle.</div>
-    ${cur!==s.nom ? `<div class="group"><button class="row addrow" data-a="moveback" style="justify-content:center">Remettre au ${dDay(s.nom)}</button></div>` : ''}
+    <div class="foot">Ne change que cette fois-ci (date et montant). Les autres ${it.freq==='week'?'semaines':'mois'} ne bougent pas.</div>
+    ${cur!==s.nom || D.amts[key]!=null ? `<div class="group"><button class="row addrow" data-a="moveback" style="justify-content:center">Remettre comme prévu (${dDay(s.nom)}${it.virtual?'':', '+eur(amountAt(it, s.nom))})</button></div>` : ''}
     ${it.virtual ? '<div class="foot">Montant calculé automatiquement dans l\'onglet Mélanie (ou ce qu\'elle a réellement payé, si tu l\'as noté).</div>' : `<div class="group">${skipped
       ? `<button class="row addrow" data-a="unskip" style="justify-content:center">Rétablir cette opération</button>`
       : `<button class="row danger" data-a="skip">Pas cette fois-ci (annuler ce ${dDay(s.nom)})</button>`}</div>`}
@@ -521,8 +525,12 @@ document.addEventListener('click', async e=>{
     case 'occ': S.sheet = {kind:'occ', id:b.dataset.id, nom:b.dataset.nom}; break;
     case 'movesave': { const v = ($('#m-date')||{}).value, key = S.sheet.id+'|'+S.sheet.nom;
       if(!v){ toast('Choisis une date'); return; }
-      if(v === S.sheet.nom) delete D.moves[key]; else D.moves[key] = v;
-      const back = v === S.sheet.nom; save(); S.sheet = null; if(v.slice(0,7)===iso(S.y,S.m,1).slice(0,7)) S.sel = v; toast(back ? 'Remise à sa date prévue' : 'Déplacée au '+dShort(v)); break; }
+      if(v === S.sheet.nom){ if(D.moves[key] !== 'skip') delete D.moves[key]; } else D.moves[key] = v;
+      const ma = $('#m-amount');
+      if(ma){ const it = D.items.find(x=>x.id===S.sheet.id), na = num(ma.value), base = it ? amountAt(it, S.sheet.nom) : null;
+        if(isNaN(na) || na < 0){ toast('Montant invalide'); return; }
+        if(base != null && r2(na) === base) delete D.amts[key]; else D.amts[key] = r2(na); }
+      save(); S.sheet = null; if(v.slice(0,7)===iso(S.y,S.m,1).slice(0,7)) S.sel = v; toast('Enregistré pour cette fois-ci'); break; }
     case 'tick': { const k = b.dataset.k; if(D.done[k]) delete D.done[k]; else D.done[k] = true; save(); break; }
     case 'skip': D.moves[S.sheet.id+'|'+S.sheet.nom] = 'skip'; save(); S.sheet = null; toast('Annulée cette fois-ci'); break;
     case 'unskip': delete D.moves[S.sheet.id+'|'+S.sheet.nom]; save(); S.sheet = null; toast('Opération rétablie'); break;
@@ -539,7 +547,7 @@ document.addEventListener('click', async e=>{
       const i = D.adj.findIndex(x=>x.id===a.id); if(i>=0){ a.month = D.adj[i].month; D.adj[i] = a; } else D.adj.push(a);
       save(); S.sheet = null; toast('Opération enregistrée'); break; }
     case 'adjdel': D.adj = D.adj.filter(x=>x.id!==S.sheet.id); save(); S.sheet = null; toast('Supprimée'); break;
-    case 'moveback': delete D.moves[S.sheet.id+'|'+S.sheet.nom]; save(); S.sheet = null; toast('Remise à sa date prévue'); break;
+    case 'moveback': { const k = S.sheet.id+'|'+S.sheet.nom; if(D.moves[k] !== 'skip') delete D.moves[k]; delete D.amts[k]; save(); S.sheet = null; toast('Remise comme prévu'); break; }
     case 'solde': S.sheet = {kind:'solde', amount: D.solde ? String(D.solde.amount).replace('.',',') : '', date: D.solde ? D.solde.date : today()}; break;
     case 'soldesave': { const v = num(($('#b-amount')||{}).value), dt = ($('#b-date')||{}).value;
       if(isNaN(v) || !dt){ toast('Indique un solde et une date'); return; }
@@ -553,7 +561,7 @@ document.addEventListener('click', async e=>{
     case 'noend': readSheet(); S.sheet.end = ''; break;
     case 'del': if(!confirm('Supprimer « '+S.sheet.label+' » ?')) return;
       D.items = D.items.filter(x=>x.id!==S.sheet.id);
-      for(const k of Object.keys(D.moves)) if(k.startsWith(S.sheet.id+'|')) delete D.moves[k];
+      for(const o of [D.moves, D.amts, D.done]) for(const k of Object.keys(o)) if(k.startsWith(S.sheet.id+'|')) delete o[k];
       save(); S.sheet = null; toast('Supprimé'); break;
     case 'sharemel': { const txt = melText();
       try{ if(navigator.share){ await navigator.share({title:'Récapitulatif', text:txt}); return; } }catch(err){ if(err && err.name==='AbortError') return; }
