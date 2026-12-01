@@ -114,42 +114,89 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 /* ================= Données (propres à cette appli) ================= */
 const KEY = 'budget-simple-data';
 let D = load();
-function load(){ try{ const d = JSON.parse(localStorage.getItem(KEY)||'null'); if(d && Array.isArray(d.items)) return d; }catch(e){} return {v:1, items:[]}; }
+function load(){
+  let d = null;
+  try{ d = JSON.parse(localStorage.getItem(KEY)||'null'); }catch(e){}
+  if(!d || !Array.isArray(d.items)) d = {v:2, items:[]};
+  d.moves = d.moves || {};          // opérations déplacées : "id|date prévue" -> nouvelle date
+  if(d.pct == null) d.pct = 26.803; // part de Mélanie dans les charges Famille (%)
+  d.items.forEach(it=>{ it.freq = it.freq || 'month'; if(it.type==='chg') it.who = it.who || 'G'; });
+  return d;
+}
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(D)); }catch(e){ toast('Erreur de sauvegarde'); } }
 
 /* ================= Outils ================= */
 const $ = s => document.querySelector(s);
 const MOIS = ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
-const JOURS = ['L','M','M','J','V','S','D'];
 const ABR = ['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
+const JOURS = ['L','M','M','J','V','S','D'];
+const JSEM = ['lundi','mardi','mercredi','jeudi','vendredi','samedi','dimanche'];
 const pad = n => String(n).padStart(2,'0');
-const iso = (y,m,d) => y+'-'+pad(m+1)+'-'+pad(d);           // m : 0-11
+const iso = (y,m,d) => { const t = new Date(y,m,d); return t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate()); };  // m : 0-11, déborde proprement
 const today = () => { const t=new Date(); return iso(t.getFullYear(), t.getMonth(), t.getDate()); };
 const dim = (y,m) => new Date(y,m+1,0).getDate();
+const toD = s => { const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d); };
+const wdOf = s => (toD(s).getDay()+6)%7;                     // 0 = lundi
 const eur = v => new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(v||0);
-const num = v => { const n = parseFloat(String(v??'').replace(/\s/g,'').replace(',','.')); return isFinite(n) ? Math.round(n*100)/100 : NaN; };
+const num = v => { const n = parseFloat(String(v??'').replace(/\s/g,'').replace(',','.')); return isFinite(n) ? Math.round(n*1000)/1000 : NaN; };
+const r2 = v => Math.round(v*100)/100;
 const esc = s => String(s??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const dLong = s => { const [y,m,d]=s.split('-').map(Number); return d+' '+MOIS[m-1].toLowerCase()+' '+y; };
 const dShort = s => { const [y,m,d]=s.split('-').map(Number); return d+' '+ABR[m-1]+' '+y; };
+const dDay = s => { const [y,m,d]=s.split('-').map(Number); return JSEM[wdOf(s)]+' '+d+' '+ABR[m-1]; };
+const pctTxt = () => String(D.pct).replace('.',',')+' %';
+const WHO = {G:'Moi', M:'Mélanie', H:'50/50', F:'Famille'};
+const share = it => it.type!=='chg' ? 0 : it.who==='M' ? 1 : it.who==='H' ? .5 : it.who==='F' ? D.pct/100 : 0;
 const CHEV_L = '<svg viewBox="0 0 12 20"><path d="M10 2L2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const CHEV_R = '<svg viewBox="0 0 12 20"><path d="M2 2l8 8-8 8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const ROW_CH = '<svg class="ch" viewBox="0 0 8 14"><path d="M1 1l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 function toast(m){ const e=document.createElement('div'); e.className='toast'; e.textContent=m; document.body.appendChild(e); setTimeout(()=>e.remove(),1800); }
 
 /* ================= Calcul ================= */
-// Montant d'un élément à une date : le dernier palier commencé
+// Montant à une date : le dernier palier commencé
 function amountAt(it, date){ let a = null; for(const p of it.paliers) if(p.from <= date) a = p.amount; return a; }
-// Occurrences d'un mois : chaque élément tombe à son jour (ramené au dernier jour si le mois est plus court)
+// Dates prévues d'un élément entre a et b (inclus)
+function nominalDates(it, a, b){
+  const out = [], from = a > it.start ? a : it.start, to = it.end && it.end < b ? it.end : b;
+  if(from > to) return out;
+  if(it.freq === 'once'){ if(it.start >= a && it.start <= b) out.push(it.start); return out; }
+  if(it.freq === 'week'){
+    let d = toD(from); while((d.getDay()+6)%7 !== it.wd) d.setDate(d.getDate()+1);
+    for(let s = iso(d.getFullYear(),d.getMonth(),d.getDate()); s <= to; d.setDate(d.getDate()+7), s = iso(d.getFullYear(),d.getMonth(),d.getDate())) out.push(s);
+    return out;
+  }
+  let d = toD(from); let y = d.getFullYear(), m = d.getMonth();
+  for(let g=0; g<1200; g++){
+    const s = iso(y, m, Math.min(it.day, dim(y,m)));
+    if(s > to) break;
+    if(s >= from) out.push(s);
+    m++; if(m>11){ m=0; y++; }
+  }
+  return out;
+}
+// Opérations dont la date RÉELLE tombe dans le mois (une opération déplacée change de jour, voire de mois)
 function occMonth(y, m){
+  const a = iso(y, m-1, 1), b = iso(y, m+2, 0), ms = iso(y,m,1), me = iso(y,m,dim(y,m));
   const out = [];
   for(const it of D.items){
-    const date = iso(y, m, Math.min(it.day, dim(y,m)));
-    if(date < it.start || (it.end && date > it.end)) continue;
-    const a = amountAt(it, date); if(a == null) continue;
-    out.push({it, date, amount:a});
+    for(const nom of nominalDates(it, a, b)){
+      const date = D.moves[it.id+'|'+nom] || nom;
+      if(date < ms || date > me) continue;
+      const amt = amountAt(it, nom); if(amt == null) continue;
+      out.push({it, nom, date, amount:amt, moved: date !== nom});
+    }
   }
-  return out.sort((a,b)=>a.date.localeCompare(b.date) || a.it.label.localeCompare(b.it.label));
+  return out.sort((p,q)=>p.date.localeCompare(q.date) || p.it.label.localeCompare(q.it.label));
+}
+function melanieMonth(y, m){
+  const L = occMonth(y, m).filter(o=>o.it.type==='chg' && share(o.it)>0).map(o=>({...o, part: r2(o.amount*share(o.it))}));
+  return {L, total: r2(L.reduce((s,o)=>s+o.part, 0))};
+}
+function freqTxt(it){
+  if(it.freq==='once') return 'le '+dShort(it.start);
+  if(it.freq==='week') return 'chaque '+JSEM[it.wd];
+  return 'le '+it.day+' du mois';
 }
 
 /* ================= État de l'écran ================= */
@@ -157,11 +204,12 @@ const T = new Date();
 let S = {view:'year', y:T.getFullYear(), m:T.getMonth(), sel:today(), tab:'rev', sheet:null};
 
 function render(){
-  $('#app').innerHTML = (S.view==='year' ? yearView() : monthView()) + listsView();
+  $('#app').innerHTML = (S.view==='year' ? yearView() : monthView()) + tabsView();
   const ex = document.querySelector('.sheet');
   if(!S.sheet){ ex?.remove(); return; }
-  if(ex){ const p = ex.querySelector('.p'), sc = p.scrollTop; p.innerHTML = sheetInner(); p.scrollTop = sc; }
-  else document.body.insertAdjacentHTML('beforeend', `<div class="sheet"><div class="bg" data-a="cancel"></div><div class="p">${sheetInner()}</div></div>`);
+  const inner = S.sheet.kind==='occ' ? occInner() : sheetInner();
+  if(ex){ const p = ex.querySelector('.p'), sc = p.scrollTop; p.innerHTML = inner; p.scrollTop = sc; }
+  else document.body.insertAdjacentHTML('beforeend', `<div class="sheet"><div class="bg" data-a="cancel"></div><div class="p">${inner}</div></div>`);
 }
 
 function yearView(){
@@ -176,6 +224,12 @@ function yearView(){
   return html + '</div>';
 }
 
+function occRow(o){
+  const rev = o.it.type==='rev';
+  const sub = [rev ? 'Revenu' : 'Charge'+(o.it.who && o.it.who!=='G' ? ' · '+WHO[o.it.who] : ''), o.moved ? 'déplacée (prévue le '+dShort(o.nom)+')' : ''].filter(Boolean).join(' · ');
+  return `<button class="row" data-a="occ" data-id="${o.it.id}" data-nom="${o.nom}"><div class="l">${esc(o.it.label)}<div class="s">${sub}</div></div><div class="v ${rev?'pos':'neg'}">${rev?'+':'−'}${eur(o.amount)}</div>${ROW_CH}</button>`;
+}
+
 function monthView(){
   const {y, m} = S, t = today(), occ = occMonth(y, m);
   const first = (new Date(y,m,1).getDay()+6)%7;
@@ -188,12 +242,12 @@ function monthView(){
   }
   const rev = occ.filter(x=>x.it.type==='rev').reduce((a,x)=>a+x.amount,0);
   const chg = occ.filter(x=>x.it.type==='chg').reduce((a,x)=>a+x.amount,0);
-  const selInMonth = S.sel.slice(0,7) === iso(y,m,1).slice(0,7);
-  const dayOcc = selInMonth ? occ.filter(x=>x.date===S.sel) : [];
+  const selIn = S.sel.slice(0,7) === iso(y,m,1).slice(0,7);
+  const dayOcc = selIn ? occ.filter(x=>x.date===S.sel) : [];
   return `<div class="bar"><button class="link" data-a="back">${CHEV_L}<span>${y}</span></button></div>
   <div class="title"><span>${MOIS[m]}</span><span class="chev"><button data-a="pm" aria-label="Mois précédent">${CHEV_L}</button><button data-a="nm" aria-label="Mois suivant">${CHEV_R}</button></span></div>
   <div class="cal"><div class="wd">${JOURS.map(j=>`<div>${j}</div>`).join('')}</div><div class="days">${days}</div></div>
-  ${selInMonth ? `<div class="sh">${dLong(S.sel)}</div><div class="group">${dayOcc.length ? dayOcc.map(x=>`<button class="row" data-a="ed" data-id="${x.it.id}"><div class="l">${esc(x.it.label)}<div class="s">${x.it.type==='rev'?'Revenu':'Charge'}</div></div><div class="v ${x.it.type==='rev'?'pos':'neg'}">${x.it.type==='rev'?'+':'−'}${eur(x.amount)}</div></button>`).join('') : '<div class="empty">Aucun revenu ni charge ce jour-là.</div>'}</div>` : ''}
+  ${selIn ? `<div class="sh">${dLong(S.sel)}</div><div class="group">${dayOcc.length ? dayOcc.map(occRow).join('') : '<div class="empty">Rien ce jour-là.</div>'}</div><div class="foot">Touche une opération pour la déplacer à une autre date.</div>` : ''}
   <div class="sh">${MOIS[m]} ${y}</div>
   <div class="group sum">
     <div class="row"><div class="l">Revenus</div><div class="v pos">+${eur(rev)}</div></div>
@@ -202,69 +256,90 @@ function monthView(){
   </div>`;
 }
 
-function listsView(){
+function tabsView(){
+  const seg = `<div class="seg">${[['rev','Revenus'],['chg','Charges'],['mel','Mélanie']].map(([k,l])=>`<button class="${S.tab===k?'on':''}" data-a="tab" data-t="${k}">${l}</button>`).join('')}</div>`;
+  return seg + (S.tab==='mel' ? melView() : listView());
+}
+
+function listView(){
   const type = S.tab, t = today();
-  const items = D.items.filter(i=>i.type===type).sort((a,b)=>a.day-b.day || a.label.localeCompare(b.label));
+  const items = D.items.filter(i=>i.type===type).sort((a,b)=>(a.freq===b.freq?0:a.freq==='month'?-1:1) || (a.day||0)-(b.day||0) || a.label.localeCompare(b.label));
   const rows = items.map(it=>{
     const cur = amountAt(it, t), ended = it.end && it.end < t, future = it.start > t;
-    const sub = [`le ${it.day} du mois`, future ? 'dès le '+dShort(it.start) : '', it.end ? (ended ? 'terminé' : 'jusqu\'au '+dShort(it.end)) : '', it.paliers.length>1 ? it.paliers.length+' paliers' : ''].filter(Boolean).join(' · ');
+    const sub = [freqTxt(it), type==='chg' && it.who!=='G' ? WHO[it.who] : '', it.freq!=='once' && future ? 'dès le '+dShort(it.start) : '', it.freq!=='once' && it.end ? (ended ? 'terminé' : 'jusqu\'au '+dShort(it.end)) : '', it.paliers.length>1 ? it.paliers.length+' paliers' : ''].filter(Boolean).join(' · ');
     const shown = cur==null ? it.paliers[0].amount : cur;
     return `<button class="row" data-a="ed" data-id="${it.id}"><div class="l">${esc(it.label)}<div class="s">${sub}</div></div><div class="v ${ended?'':type==='rev'?'pos':'neg'}" style="${ended?'color:var(--sec)':''}">${eur(shown)}</div>${ROW_CH}</button>`;
   }).join('');
-  return `<div class="seg"><button class="${type==='rev'?'on':''}" data-a="tab" data-t="rev">Revenus</button><button class="${type==='chg'?'on':''}" data-a="tab" data-t="chg">Charges</button></div>
-  <div class="group">${rows || `<div class="empty">Aucun ${type==='rev'?'revenu':'charge'} pour l'instant.</div>`}
+  return `<div class="group">${rows || `<div class="empty">Aucun ${type==='rev'?'revenu':'charge'} pour l'instant.</div>`}
     <button class="row addrow" data-a="new">${type==='rev'?'Ajouter un revenu':'Ajouter une charge'}</button></div>`;
+}
+
+function melView(){
+  const {y, m} = S, {L, total} = melanieMonth(y, m);
+  const rate = it => it.who==='M' ? '100 %' : it.who==='H' ? '50 %' : pctTxt();
+  return `<div class="group"><div class="row"><button class="link" data-a="pm" aria-label="Mois précédent">${CHEV_L}</button><div class="l" style="text-align:center;font-weight:600">${MOIS[m]} ${y}</div><button class="link" data-a="nm" aria-label="Mois suivant">${CHEV_R}</button></div></div>
+  <div class="group sum"><div class="row"><div class="l"><b>Mélanie te doit</b><div class="s">${L.length} charge${L.length>1?'s':''} partagée${L.length>1?'s':''}</div></div><div class="v" style="color:#DB2777;font-size:22px"><b>${eur(total)}</b></div></div></div>
+  ${L.length ? `<div class="group">${L.map(o=>`<div class="row"><div class="l">${esc(o.it.label)}<div class="s">${dDay(o.date)} · ${WHO[o.it.who]} · ${rate(o.it)} de ${eur(o.amount)}</div></div><div class="v">${eur(o.part)}</div></div>`).join('')}</div>
+    <div class="group"><button class="row addrow" data-a="sharemel" style="justify-content:center">Envoyer le récapitulatif à Mélanie</button></div>` : '<div class="foot" style="margin-top:0">Aucune charge Mélanie, 50/50 ou Famille ce mois-ci.</div>'}
+  <div class="sh">Réglage</div>
+  <div class="group"><div class="row f"><label for="pct">Part Famille</label><input id="pct" inputmode="decimal" value="${String(D.pct).replace('.',',')}"><span style="color:var(--sec)">%</span></div></div>
+  <div class="foot">Mélanie = 100 % du montant · 50/50 = la moitié · Famille = ce pourcentage.</div>`;
 }
 
 /* ================= Fiche d'un revenu / d'une charge ================= */
 function openEditor(it){
-  const isNew = !it;
   const t = today();
-  S.sheet = isNew
-    ? {isNew, id:uid(), type:S.tab, label:'', day:'', amount:'', start:t, end:'', extra:[]}
-    : {isNew, id:it.id, type:it.type, label:it.label, day:String(it.day), amount:String(it.paliers[0].amount).replace('.',','), start:it.start, end:it.end||'', extra:it.paliers.slice(1).map(p=>({from:p.from, amount:String(p.amount).replace('.',',')}))};
+  S.sheet = !it
+    ? {kind:'item', isNew:true, id:uid(), type:S.tab, label:'', freq:'month', day:'', wd:wdOf(t), who:'G', amount:'', start:t, end:'', extra:[]}
+    : {kind:'item', isNew:false, id:it.id, type:it.type, label:it.label, freq:it.freq, day:it.day?String(it.day):'', wd:it.wd??wdOf(it.start), who:it.who||'G', amount:String(it.paliers[0].amount).replace('.',','), start:it.start, end:it.end||'', extra:it.paliers.slice(1).map(p=>({from:p.from, amount:String(p.amount).replace('.',',')}))};
   render();
 }
-function readSheet(){ // garde ce qui a été tapé avant de redessiner
-  const s = S.sheet; if(!s) return;
+function readSheet(){
+  const s = S.sheet; if(!s || s.kind!=='item') return;
   const v = id => ($('#'+id)||{}).value;
   s.label = v('e-label') ?? s.label; s.amount = v('e-amount') ?? s.amount; s.day = v('e-day') ?? s.day;
   s.start = v('e-start') ?? s.start; s.end = v('e-end') ?? s.end;
+  const w = v('e-wd'); if(w!=null) s.wd = +w;
   document.querySelectorAll('.pal').forEach((r,i)=>{ if(s.extra[i]){ s.extra[i].from = r.querySelector('.pd').value; s.extra[i].amount = r.querySelector('.pa').value; } });
 }
+function segH(name, opts, val){ return `<div class="seg" style="margin:0">${opts.map(([v,l])=>`<button class="${v===val?'on':''}" data-a="${name}" data-v="${v}">${l}</button>`).join('')}</div>`; }
 function sheetInner(){
-  const s = S.sheet, kind = s.type==='rev' ? 'revenu' : 'charge';
+  const s = S.sheet, kind = s.type==='rev' ? 'revenu' : 'charge', once = s.freq==='once';
   return `<div class="grab"></div>
     <div class="nav"><button class="link" data-a="cancel">Annuler</button><b>${s.isNew ? (s.type==='rev'?'Nouveau revenu':'Nouvelle charge') : (s.type==='rev'?'Revenu':'Charge')}</b><button class="link r" data-a="ok">${s.isNew?'Ajouter':'OK'}</button></div>
     <div class="group" style="margin-top:8px">
-      <div class="row f"><label for="e-label">Libellé</label><input id="e-label" placeholder="${s.type==='rev'?'ex. Salaire':'ex. Loyer'}" value="${esc(s.label)}"></div>
+      <div class="row f"><label for="e-label">Libellé</label><input id="e-label" placeholder="${s.type==='rev'?'ex. Salaire':'ex. Courses'}" value="${esc(s.label)}"></div>
       <div class="row f"><label for="e-amount">Montant</label><input id="e-amount" inputmode="decimal" placeholder="0,00 €" value="${esc(s.amount)}"></div>
-      <div class="row f"><label for="e-day">Jour du mois</label><input id="e-day" inputmode="numeric" placeholder="1 à 31" value="${esc(s.day)}"></div>
     </div>
+    ${s.type==='chg' ? `<div class="sh">Pour qui ?</div><div style="margin-bottom:22px">${segH('who', [['G','Moi'],['M','Mélanie'],['H','50/50'],['F','Famille']], s.who)}</div>` : ''}
+    <div class="sh">Répétition</div>
+    <div style="margin-bottom:10px">${segH('freq', [['month','Chaque mois'],['week','Chaque semaine'],['once','Une fois']], s.freq)}</div>
     <div class="group">
-      <div class="row f"><label for="e-start">Début</label><input type="date" id="e-start" value="${s.start}"></div>
-      <div class="row f"><label for="e-end">Fin</label><input type="date" id="e-end" value="${s.end}">${s.end?'<button class="minus" data-a="noend" aria-label="Sans fin">−</button>':''}</div>
+      ${s.freq==='month' ? `<div class="row f"><label for="e-day">Jour du mois</label><input id="e-day" inputmode="numeric" placeholder="1 à 31" value="${esc(s.day)}"></div>` : ''}
+      ${s.freq==='week' ? `<div class="row f"><label for="e-wd">Jour</label><select id="e-wd" style="flex:1;border:0;background:transparent;font:inherit;color:var(--label);text-align:right;text-align-last:right;outline:none">${JSEM.map((j,i)=>`<option value="${i}" ${i===s.wd?'selected':''}>${j.charAt(0).toUpperCase()+j.slice(1)}</option>`).join('')}</select></div>` : ''}
+      <div class="row f"><label for="e-start">${once?'Date':'Début'}</label><input type="date" id="e-start" value="${s.start}"></div>
+      ${once ? '' : `<div class="row f"><label for="e-end">Fin</label><input type="date" id="e-end" value="${s.end}">${s.end?'<button class="minus" data-a="noend" aria-label="Sans fin">−</button>':''}</div>`}
     </div>
-    <div class="foot">Laisse « Fin » vide si ce ${kind} n'a pas de date de fin.</div>
+    ${once ? '' : `<div class="foot">Laisse « Fin » vide si ${s.type==='rev'?'ce revenu':'cette charge'} n'a pas de date de fin.</div>
     <div class="sh">Paliers</div>
     <div class="group">
       ${s.extra.map((p,i)=>`<div class="row pal"><button class="minus" data-a="delpal" data-i="${i}" aria-label="Supprimer le palier">−</button><input type="date" class="pd" value="${p.from}"><input class="pa" inputmode="decimal" placeholder="Nouveau montant" value="${esc(p.amount)}"></div>`).join('')}
       <button class="row addrow" data-a="addpal">Ajouter un palier</button>
     </div>
-    <div class="foot">Un palier change le montant à partir d'une date (augmentation, nouvelle échéance…). Tu peux en ajouter autant que tu veux.</div>
-    ${s.isNew ? '' : `<div class="group"><button class="row danger" data-a="del">Supprimer ce ${kind}</button></div>`}`;
+    <div class="foot">Un palier change le montant à partir d'une date. Tu peux en ajouter autant que tu veux.</div>`}
+    ${s.isNew ? '' : `<div class="group"><button class="row danger" data-a="del">Supprimer ${s.type==='rev'?'ce revenu':'cette charge'}</button></div>`}`;
 }
 function commit(){
   readSheet();
-  const s = S.sheet, kind = s.type==='rev' ? 'revenu' : 'charge';
+  const s = S.sheet;
   const label = s.label.trim(), amount = num(s.amount), day = parseInt(s.day,10);
   if(!label) return toast('Indique un libellé');
   if(isNaN(amount) || amount<0) return toast('Indique un montant');
-  if(!(day>=1 && day<=31)) return toast('Jour du mois entre 1 et 31');
-  if(!s.start) return toast('Indique la date de début');
-  if(s.end && s.end < s.start) return toast('La fin est avant le début');
+  if(s.freq==='month' && !(day>=1 && day<=31)) return toast('Jour du mois entre 1 et 31');
+  if(!s.start) return toast('Indique la date');
+  if(s.freq!=='once' && s.end && s.end < s.start) return toast('La fin est avant le début');
   const extra = [];
-  for(const p of s.extra){
+  if(s.freq!=='once') for(const p of s.extra){
     if(!p.from && !String(p.amount).trim()) continue;
     const a = num(p.amount);
     if(!p.from || isNaN(a)) return toast('Chaque palier : une date et un montant');
@@ -272,14 +347,39 @@ function commit(){
     extra.push({from:p.from, amount:a});
   }
   extra.sort((a,b)=>a.from.localeCompare(b.from));
-  const it = {id:s.id, type:s.type, label, day, start:s.start, end:s.end||'', paliers:[{from:s.start, amount}, ...extra]};
+  const it = {id:s.id, type:s.type, label, freq:s.freq, start:s.start, end:s.freq==='once' ? '' : (s.end||''), paliers:[{from:s.start, amount}, ...extra]};
+  if(s.freq==='month') it.day = day;
+  if(s.freq==='week') it.wd = s.wd;
+  if(s.type==='chg') it.who = s.who;
   const i = D.items.findIndex(x=>x.id===it.id);
   if(i>=0) D.items[i] = it; else D.items.push(it);
   save(); S.sheet = null; render(); toast(s.isNew ? (s.type==='rev'?'Revenu ajouté':'Charge ajoutée') : 'Enregistré');
 }
 
+/* ================= Déplacer une opération ================= */
+function occInner(){
+  const s = S.sheet, it = D.items.find(x=>x.id===s.id); if(!it) return '';
+  const key = it.id+'|'+s.nom, cur = D.moves[key] || s.nom;
+  return `<div class="grab"></div>
+    <div class="nav"><button class="link" data-a="cancel">Annuler</button><b>${esc(it.label)}</b><button class="link r" data-a="movesave">OK</button></div>
+    <div class="group" style="margin-top:8px">
+      <div class="row"><div class="l">Montant</div><div class="v ${it.type==='rev'?'pos':'neg'}">${eur(amountAt(it, s.nom))}</div></div>
+      <div class="row"><div class="l">Prévue le</div><div class="v" style="color:var(--sec)">${dDay(s.nom)}</div></div>
+      <div class="row f"><label for="m-date">Nouvelle date</label><input type="date" id="m-date" value="${cur}"></div>
+    </div>
+    <div class="foot">Ne change que cette fois-ci. Les autres ${it.freq==='week'?'semaines':'mois'} restent à leur date habituelle.</div>
+    ${cur!==s.nom ? `<div class="group"><button class="row addrow" data-a="moveback" style="justify-content:center">Remettre au ${dDay(s.nom)}</button></div>` : ''}
+    <div class="group"><button class="row addrow" data-a="ed" data-id="${it.id}" style="justify-content:center">Modifier ${it.type==='rev'?'ce revenu':'cette charge'} (toutes les dates)</button></div>`;
+}
+
+function melText(){
+  const {L, total} = melanieMonth(S.y, S.m);
+  const rate = it => it.who==='M' ? '100 %' : it.who==='H' ? '50 %' : pctTxt();
+  return [`Ce que tu me dois — ${MOIS[S.m]} ${S.y}`, '', ...L.map(o=>`• ${dShort(o.date)} ${o.it.label} : ${rate(o.it)} de ${eur(o.amount)} = ${eur(o.part)}`), '', `Total : ${eur(total)}`].join('\n');
+}
+
 /* ================= Actions ================= */
-document.addEventListener('click', e=>{
+document.addEventListener('click', async e=>{
   const b = e.target.closest('[data-a]'); if(!b) return;
   const a = b.dataset.a;
   switch(a){
@@ -292,16 +392,33 @@ document.addEventListener('click', e=>{
     case 'sd': S.sel = b.dataset.d; break;
     case 'tab': S.tab = b.dataset.t; break;
     case 'new': openEditor(null); return;
-    case 'ed': { const it = D.items.find(x=>x.id===b.dataset.id); if(it){ S.tab = it.type; openEditor(it); } return; }
+    case 'ed': { const it = D.items.find(x=>x.id===b.dataset.id); if(it){ S.tab = it.type; S.sheet = null; openEditor(it); } return; }
+    case 'occ': S.sheet = {kind:'occ', id:b.dataset.id, nom:b.dataset.nom}; break;
+    case 'movesave': { const v = ($('#m-date')||{}).value, key = S.sheet.id+'|'+S.sheet.nom;
+      if(!v){ toast('Choisis une date'); return; }
+      if(v === S.sheet.nom) delete D.moves[key]; else D.moves[key] = v;
+      const back = v === S.sheet.nom; save(); S.sheet = null; if(v.slice(0,7)===iso(S.y,S.m,1).slice(0,7)) S.sel = v; toast(back ? 'Remise à sa date prévue' : 'Déplacée au '+dShort(v)); break; }
+    case 'moveback': delete D.moves[S.sheet.id+'|'+S.sheet.nom]; save(); S.sheet = null; toast('Remise à sa date prévue'); break;
     case 'cancel': S.sheet = null; break;
     case 'ok': commit(); return;
+    case 'who': readSheet(); S.sheet.who = b.dataset.v; break;
+    case 'freq': readSheet(); S.sheet.freq = b.dataset.v; break;
     case 'addpal': readSheet(); S.sheet.extra.push({from:'', amount:''}); break;
     case 'delpal': readSheet(); S.sheet.extra.splice(+b.dataset.i,1); break;
     case 'noend': readSheet(); S.sheet.end = ''; break;
-    case 'del': if(!confirm('Supprimer « '+S.sheet.label+' » ?')) return; D.items = D.items.filter(x=>x.id!==S.sheet.id); save(); S.sheet = null; toast('Supprimé'); break;
+    case 'del': if(!confirm('Supprimer « '+S.sheet.label+' » ?')) return;
+      D.items = D.items.filter(x=>x.id!==S.sheet.id);
+      for(const k of Object.keys(D.moves)) if(k.startsWith(S.sheet.id+'|')) delete D.moves[k];
+      save(); S.sheet = null; toast('Supprimé'); break;
+    case 'sharemel': { const txt = melText();
+      try{ if(navigator.share){ await navigator.share({title:'Récapitulatif', text:txt}); return; } }catch(err){ if(err && err.name==='AbortError') return; }
+      try{ await navigator.clipboard.writeText(txt); toast('Récapitulatif copié'); }catch(err){ toast('Copie impossible'); } return; }
     default: return;
   }
   render();
+});
+document.addEventListener('change', e=>{
+  if(e.target.id==='pct'){ const v = num(e.target.value); if(v>=0 && v<=100){ D.pct = v; save(); render(); toast('Part Famille : '+pctTxt()); } else { toast('Pourcentage entre 0 et 100'); render(); } }
 });
 
 render();
