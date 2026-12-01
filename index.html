@@ -312,7 +312,7 @@ function nominalDates(it, a, b){
 // Remboursement de Mélanie : revenu automatique le 1er de chaque mois (déplaçable), montant de l'onglet Mélanie
 /* ================= Icônes des opérations ================= */
 const ICONS = [
-  ['courses','Courses'],['banque','Banque de France'],['essence','Essence'],['fastfood','Fast-food'],['restaurant','Restaurant'],
+  ['salaire','Salaire'],['courses','Courses'],['banque','Banque de France'],['essence','Essence'],['fastfood','Fast-food'],['restaurant','Restaurant'],
   ['tabac','Tabac'],['cadeaux','Cadeaux'],['virement','Virement'],['frais','Frais bancaires'],['assurance','Assurance'],
   ['facture','Facture'],['mutuelle','Mutuelle'],['docteur','Docteur'],['internet','Internet'],['promo','Achats en ligne'],
   ['t:amazon','Amazon','Amazon','#FF9900','#131921'],['t:ps','PlayStation','PS','#00439C','#fff'],['t:sfr','SFR','SFR','#E2001A','#fff'],['t:orange','Orange','orange','#FF7900','#fff'],
@@ -320,7 +320,7 @@ const ICONS = [
 ];
 const ICO_BY = Object.fromEntries(ICONS.map(x=>[x[0],x]));
 // Icône proposée d'après le libellé, tant que tu n'en as pas choisi
-const GUESS = [[/banque de france|synergie|lcl|cr[ée]dit|pr[êe]t/i,'banque'],[/course|leclerc|carrefour|auchan|lidl|intermarch|super ?u\b|aldi/i,'courses'],[/playstation|\bps ?(store|plus|5)/i,'t:ps'],[/essence|carbu|\btotal(energies)?\b|station[- ]service/i,'essence'],[/mc ?do|burger|kfc|fast/i,'fastfood'],[/resto|restaurant/i,'restaurant'],[/tabac|cigar/i,'tabac'],[/cadeau|no[eë]l|anniv/i,'cadeaux'],[/rembours|virement|caf\b|pension/i,'virement'],[/frais|agios|cotisation carte/i,'frais'],[/assurance|allianz|axa|maif|macif|gmf|matmut/i,'assurance'],[/mutuelle/i,'mutuelle'],[/docteur|m[ée]decin|pharma|dentiste/i,'docteur'],[/internet|box|free\b|bouygues/i,'internet'],[/facture|edf|engie|eau\b|gaz/i,'facture'],[/amazon/i,'t:amazon'],[/playstation|\bps ?(store|plus|5)/i,'t:ps'],[/\bsfr\b/i,'t:sfr'],[/\borange\b/i,'t:orange'],[/cdiscount|vinted|temu|shein/i,'promo']];
+const GUESS = [[/salaire|paie|solde\b|prime/i,'salaire'],[/banque de france|synergie|lcl|cr[ée]dit|pr[êe]t/i,'banque'],[/course|leclerc|carrefour|auchan|lidl|intermarch|super ?u\b|aldi/i,'courses'],[/playstation|\bps ?(store|plus|5)/i,'t:ps'],[/essence|carbu|\btotal(energies)?\b|station[- ]service/i,'essence'],[/mc ?do|burger|kfc|fast/i,'fastfood'],[/resto|restaurant/i,'restaurant'],[/tabac|cigar/i,'tabac'],[/cadeau|no[eë]l|anniv/i,'cadeaux'],[/rembours|virement|caf\b|pension/i,'virement'],[/frais|agios|cotisation carte/i,'frais'],[/assurance|allianz|axa|maif|macif|gmf|matmut/i,'assurance'],[/mutuelle/i,'mutuelle'],[/docteur|m[ée]decin|pharma|dentiste/i,'docteur'],[/internet|box|free\b|bouygues/i,'internet'],[/facture|edf|engie|eau\b|gaz/i,'facture'],[/amazon/i,'t:amazon'],[/playstation|\bps ?(store|plus|5)/i,'t:ps'],[/\bsfr\b/i,'t:sfr'],[/\borange\b/i,'t:orange'],[/cdiscount|vinted|temu|shein/i,'promo']];
 const icoKey = it => it.ico ? (it.ico==='none' ? null : it.ico) : ((GUESS.find(([r])=>r.test(it.label||''))||[])[1] || 't:auto');
 const initials = l => (l||'?').replace(/[^\p{L}\p{N} ]/gu,' ').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase() || '?';
 function icoHTML(k, label, cls='ico'){
