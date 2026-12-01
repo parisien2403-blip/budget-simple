@@ -281,9 +281,11 @@ const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const dLong = s => { const [y,m,d]=s.split('-').map(Number); return d+' '+MOIS[m-1].toLowerCase()+' '+y; };
 const dShort = s => { const [y,m,d]=s.split('-').map(Number); return d+' '+ABR[m-1]+' '+y; };
 const dDay = s => { const [y,m,d]=s.split('-').map(Number); return JSEM[wdOf(s)]+' '+d+' '+ABR[m-1]; };
+const SIMPLE = () => !!D.simple;                 // version simplifiée : pas de partage, solde au dernier jour du mois
+const endDay = (y,m) => SIMPLE() ? dim(y,m) : 24;
 const pctTxt = () => String(D.pct).replace('.',',')+' %';
 const WHO = {G:'Moi', M:'Mélanie', H:'50/50', F:'Famille'};
-const pill = it => it.who && it.who!=='G' ? `<span class="pill ${it.who}">${WHO[it.who]}</span>` : '';
+const pill = it => !SIMPLE() && it.who && it.who!=='G' ? `<span class="pill ${it.who}">${WHO[it.who]}</span>` : '';
 const shareO = o => share(o.who && o.who!==o.it.who ? {...o.it, who:o.who} : o.it);
 const pillO = o => pill(o.who ? {...o.it, who:o.who} : o.it);
 const share = it => it.type!=='chg' ? (it.who==='H' ? -.5 : 0) : it.who==='M' ? 1 : it.who==='H' ? .5 : it.who==='F' ? D.pct/100 : 0;
@@ -352,7 +354,7 @@ function occMonth(y, m, withMel = true){
       out.push({it, nom, date, amount:amt, base, who: D.whos[it.id+'|'+nom] || it.who, changed: ov != null && ov !== base, moved: !skipped && date !== nom, skipped});
     }
   }
-  if(withMel) for(let k=-1; k<=1; k++){
+  if(withMel && !SIMPLE()) for(let k=-1; k<=1; k++){
     const nom = iso(y, m+k, 1); if(nom < D.melStart) continue;
     const mv = D.moves['mel|'+nom]; if(mv === 'skip') continue;
     const date = mv || nom; if(date < ms || date > me) continue;
@@ -374,7 +376,7 @@ function balanceAt(D2){
     if(date > lo && date <= hi){ const ov = D.amts[it.id+'|'+nom], amt = ov != null ? ov : amountAt(it, nom); if(amt != null) sum += it.type==='rev' ? amt : -amt; }
   }
   // remboursements de Mélanie (le 1er, ou à la date où tu les as déplacés)
-  for(let k = -1, d0 = new Date(ly, lm-1, 1); ; k++){
+  if(!SIMPLE()) for(let k = -1, d0 = new Date(ly, lm-1, 1); ; k++){
     const md = new Date(d0.getFullYear(), d0.getMonth()+k, 1), nom = iso(md.getFullYear(), md.getMonth(), 1);
     if(nom > b || k > 600) break;
     if(nom < D.melStart) continue;
@@ -388,9 +390,9 @@ function balView(){
   if(!D.solde) return `<button class="hero" data-a="solde"><div class="k">Mon compte</div><div class="set" style="margin-top:6px">Indique le solde de ton compte pour voir ton solde du jour et ton solde au 24 ›</div></button>`;
   const t = today(), [y,m,d] = t.split('-').map(Number);
   // Dans la vue d'un mois : le 24 de ce mois-là. Sinon : le prochain 24.
-  const d24 = S.screen==='home' && S.view!=='year' ? iso(S.y, S.m, 24) : d <= 24 ? iso(y, m-1, 24) : iso(y, m, 24);
+  const E = endDay(y, m-1), d24 = S.screen==='home' && S.view!=='year' ? iso(S.y, S.m, endDay(S.y, S.m)) : d <= E ? iso(y, m-1, E) : iso(y, m, endDay(y, m));
   const b1 = balanceAt(t), b2 = balanceAt(d24);
-  return `<button class="hero" data-a="solde"><div class="k">Solde du jour</div><div class="v">${eur(b1)}</div><div class="row2"><span>Solde au ${d24.slice(0,4)==String(y) ? dShort(d24).replace(/ \d{4}$/,'') : dShort(d24)}</span><b>${eur(b2)}</b></div></button>`;
+  return `<button class="hero" data-a="solde"><div class="k">Solde du jour</div><div class="v">${eur(b1)}</div><div class="row2"><span>${SIMPLE() ? 'Solde fin de mois · ' : 'Solde au '}${d24.slice(0,4)==String(y) ? dShort(d24).replace(/ \d{4}$/,'') : dShort(d24)}</span><b>${eur(b2)}</b></div></button>`;
 }
 function soldeInner(){
   const s = S.sheet;
@@ -436,7 +438,7 @@ function render(){
   $('#app').innerHTML = sc==='home' ? (S.view==='year' ? yearView() : monthView())
     : '<div class="narrow">' + (sc==='rev' ? screenTitle('Revenus', true) + listView()
     : sc==='chg' ? screenTitle('Charges', true) + listView()
-    : sc==='mel' ? screenTitle('Mélanie') + melView()
+    : sc==='mel' && !SIMPLE() ? screenTitle('Mélanie') + melView()
     : setView()) + '</div>';
   if(sc==='home'){
     const c2 = document.querySelector('#app .mcol2');
@@ -473,9 +475,9 @@ function yearView(){
 // Format téléphone : tuiles de mois, 3 par ligne, avec le solde au 24 de chaque mois
 function monthList(){
   const now = new Date(), cy = now.getFullYear(), cm = now.getMonth();
-  let h = '<div class="sh">Solde au 24 de chaque mois</div><div class="mtiles">';
+  let h = '<div class="sh">'+(SIMPLE() ? 'Solde en fin de mois' : 'Solde au 24 de chaque mois')+'</div><div class="mtiles">';
   for(let m=0; m<12; m++){
-    const d24 = iso(S.y, m, 24), v = D.solde && d24 >= D.solde.date ? balanceAt(d24) : null;
+    const d24 = iso(S.y, m, endDay(S.y, m)), v = D.solde && d24 >= D.solde.date ? balanceAt(d24) : null;
     const cur = S.y===cy && m===cm, past = S.y<cy || (S.y===cy && m<cm);
     h += `<button class="mt${cur?' cur':''}${past?' past':''}" data-a="om" data-m="${m}"><div class="mn">${MOIS[m]}</div><div class="mv${v!=null&&v<0?' neg':''}">${v==null?'—':eur(v)}</div></button>`;
   }
@@ -524,28 +526,32 @@ const ICO = {
   mel:'<svg viewBox="0 0 28 28"><circle cx="11" cy="10" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.5 23c.8-4 3.8-6.2 7.5-6.2s6.7 2.2 7.5 6.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="19.5" cy="9.5" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20.5 15.5c2.6.4 4.4 2.3 4.9 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
   set:'<svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="3.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M14 3.5l2 2.6 3.2-.7.7 3.2 2.6 2-1.6 2.9 1.6 2.9-2.6 2-.7 3.2-3.2-.7-2 2.6-2-2.6-3.2.7-.7-3.2-2.6-2 1.6-2.9-1.6-2.9 2.6-2 .7-3.2 3.2.7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>'
 };
+const TABS = () => [['home','Calendrier'],['rev','Revenus'],['chg','Charges'],['mel','Mélanie'],['set','Réglages']].filter(x=>!(SIMPLE() && x[0]==='mel'));
 function tabBar(){
-  return `<nav class="tabbar"><div class="in">${[['home','Calendrier'],['rev','Revenus'],['chg','Charges'],['mel','Mélanie'],['set','Réglages']].map(([k,l])=>`<button class="${S.screen===k?'on':''}" data-a="go" data-s="${k}">${ICO[k]}<span>${l}</span></button>`).join('')}</div></nav>`;
+  return `<nav class="tabbar"><div class="in">${TABS().map(([k,l])=>`<button class="${S.screen===k?'on':''}" data-a="go" data-s="${k}">${ICO[k]}<span>${l}</span></button>`).join('')}</div></nav>`;
 }
 function sideBar(){
-  return `<aside class="side"><div class="brand"><img src="icon-192.png" alt=""><span>Budget</span></div>${[['home','Calendrier'],['rev','Revenus'],['chg','Charges'],['mel','Mélanie'],['set','Réglages']].map(([k,l])=>`<button class="nav-i${S.screen===k?' on':''}" data-a="go" data-s="${k}">${ICO[k]}<span>${l}</span></button>`).join('')}<div class="sp"></div><button class="nav-i" data-a="layout" title="Format téléphone">${LAY_ICO(true)}<span>Format téléphone</span></button></aside>`;
+  return `<aside class="side"><div class="brand"><img src="icon-192.png" alt=""><span>Budget</span></div>${TABS().map(([k,l])=>`<button class="nav-i${S.screen===k?' on':''}" data-a="go" data-s="${k}">${ICO[k]}<span>${l}</span></button>`).join('')}<div class="sp"></div><button class="nav-i" data-a="layout" title="Format téléphone">${LAY_ICO(true)}<span>Format téléphone</span></button></aside>`;
 }
 function screenTitle(t, plus){ return `<div class="bar"></div><div class="title"><span>${t}</span>${plus?'<button class="plus" data-a="new" aria-label="Ajouter">+</button>':''}</div>`; }
 function setView(){
   return screenTitle('Réglages') + `
   <div class="sh">Mon compte</div>
   <div class="group"><button class="row" data-a="solde"><div class="l">Solde de départ<div class="s">${D.solde ? eur(D.solde.amount)+' au '+dShort(D.solde.date) : 'pas encore indiqué'}</div></div>${ROW_CH}</button></div>
-  <div class="sh">Mélanie</div>
+  <div class="sh">Version de l'appli</div>
+  <div style="margin-bottom:24px">${segH('simple', [['0','Complète'],['1','Simplifiée']], SIMPLE()?'1':'0')}</div>
+  <div class="foot">${SIMPLE() ? 'Simplifiée : solde en fin de mois, sans onglet Mélanie ni partage des dépenses.' : 'Complète : solde au 24, onglet Mélanie et partage des dépenses (Famille, 50/50…).'}</div>
+  ${SIMPLE() ? '' : `<div class="sh">Mélanie</div>
   <div class="group"><div class="row f"><label for="pct">Part Famille</label><input id="pct" inputmode="decimal" value="${String(D.pct).replace('.',',')}"><span style="color:var(--sec)">%</span></div></div>
-  <div class="foot">Charges : Mélanie = 100 % · 50/50 = la moitié · Famille = ce pourcentage. Revenus 50/50 : la moitié est déduite.</div>
+  <div class="foot">Charges : Mélanie = 100 % · 50/50 = la moitié · Famille = ce pourcentage. Revenus 50/50 : la moitié est déduite.</div>`}
   <div class="sh">Récapitulatif du mois</div>
   <div class="group"><div class="row"><button class="link" data-a="rpm" aria-label="Mois précédent">${CHEV_L}</button><div class="l" style="text-align:center;font-weight:600">${MOIS[S.rp.m]} ${S.rp.y}</div><button class="link" data-a="rnm" aria-label="Mois suivant">${CHEV_R}</button></div>
   <button class="row addrow" data-a="reppdf" style="justify-content:center"><b>Créer le PDF avec graphiques</b></button></div>
   <div class="foot">Revenus et dépenses jour par jour, évolution du solde, total de chaque catégorie (d'après les icônes) et détail des opérations.</div>
   <div class="sh">Partager l'appli</div>
-  <div class="group"><div class="qrbox"><img src="qr.png" alt="QR code de l'appli"><div>Scanne ce code avec l'appareil photo du téléphone de Mélanie pour ouvrir l'appli.</div></div>
+  <div class="group"><div class="qrbox"><img src="qr.png" alt="QR code de l'appli"><div>Scanne ce code avec l'appareil photo de l'autre téléphone pour ouvrir l'appli.</div></div>
   <button class="row addrow" data-a="shareapp" style="justify-content:center"><b>Envoyer le lien</b></button></div>
-  <div class="foot">Elle aura l'appli, mais vide : chaque téléphone garde ses propres données. Pour lui donner les tiennes, utilise « Exporter mes données » plus bas et envoie-lui le fichier.</div>
+  <div class="foot">L'appli s'ouvre vide : chaque téléphone garde ses propres données (et sa version complète ou simplifiée). Pour transférer les tiennes, utilise « Exporter mes données » plus bas et envoie le fichier.</div>
   <div class="sh">Format</div>
   <div style="margin-bottom:22px">${segH('layset', [['mobile','Téléphone'],['desktop','PC']], isDesk()?'desktop':'mobile')}</div>
   <div class="sh">Apparence</div>
@@ -592,7 +598,7 @@ function melView(){
   <div class="foot">Pour corriger ce qu'elle te doit ce mois-ci (dépenses oubliées, avance…). Ça ne change pas ton budget.</div>
   ${L.length || A.length ? '<div class="group"><button class="row addrow" data-a="melpdf" style="justify-content:center"><b>Récapitulatif PDF pour Mélanie</b></button><button class="row addrow" data-a="sharemel" style="justify-content:center">Envoyer en message texte</button></div>' : ''}
   <div class="foot" style="margin-top:0">Ce montant est ajouté automatiquement à tes revenus le 1er du mois. Pour le décaler (salaire le 2 ou le 3), touche-le dans le calendrier.</div>
-  <div class="foot">Part Famille : ${pctTxt()} (modifiable dans Réglages).</div>`;
+  ${SIMPLE() ? '' : `<div class="foot">Part Famille : ${pctTxt()} (modifiable dans Réglages).</div>`}`;
 }
 
 /* ================= Fiche d'un revenu / d'une charge ================= */
@@ -622,8 +628,8 @@ function sheetInner(){
     </div>
     <div class="sh">Icône</div>
     <div class="icopick">${(()=>{ const cur = s.ico || ((GUESS.find(([r])=>r.test(s.label||''))||[])[1]) || 't:auto'; return `<button class="ip${cur==='none'?' on':''}" data-a="ico" data-v="none" aria-label="Aucune"><span class="ico tx none">∅</span></button>` + ICONS.map(x=>`<button class="ip${cur===x[0]?' on':''}" data-a="ico" data-v="${x[0]}" title="${x[1]}">${icoHTML(x[0], s.label||x[1])}<i>${x[1]}</i></button>`).join(''); })()}</div>
-    <div class="sh">Pour qui ?</div><div style="margin-bottom:${s.type==='rev'?'8':'22'}px">${segH('who', s.type==='chg' ? [['G','Moi'],['M','Mélanie'],['H','50/50'],['F','Famille']] : [['G','Moi'],['H','50/50']], s.who)}</div>
-    ${s.type==='rev' ? '<div class="foot" style="margin-top:0">50/50 : ne change rien à ton budget, mais la moitié est déduite de ce que Mélanie te doit.</div>' : ''}
+    ${SIMPLE() ? '' : `<div class="sh">Pour qui ?</div><div style="margin-bottom:${s.type==='rev'?'8':'22'}px">${segH('who', s.type==='chg' ? [['G','Moi'],['M','Mélanie'],['H','50/50'],['F','Famille']] : [['G','Moi'],['H','50/50']], s.who)}</div>
+    ${s.type==='rev' ? '<div class="foot" style="margin-top:0">50/50 : ne change rien à ton budget, mais la moitié est déduite de ce que Mélanie te doit.</div>' : ''}`}
     <div class="sh">Répétition</div>
     <div style="margin-bottom:10px">${segH('freq', [['month','Chaque mois'],['week','Chaque semaine'],['once','Une fois']], s.freq)}</div>
     <div class="group">
@@ -682,7 +688,7 @@ function occInner(){
       <div class="row"><div class="l">Prévue le</div><div class="v" style="color:var(--sec)">${dDay(s.nom)}</div></div>
       <div class="row f"><label for="m-date">Nouvelle date</label><input type="date" id="m-date" value="${cur}"></div>
     </div>
-    ${it.virtual ? '' : `<div class="sh">Pour qui ? (cette fois-ci)</div><div style="margin-bottom:24px">${segH('owho', it.type==='chg' ? [['G','Moi'],['M','Mélanie'],['H','50/50'],['F','Famille']] : [['G','Moi'],['H','50/50']], who)}</div>`}
+    ${it.virtual || SIMPLE() ? '' : `<div class="sh">Pour qui ? (cette fois-ci)</div><div style="margin-bottom:24px">${segH('owho', it.type==='chg' ? [['G','Moi'],['M','Mélanie'],['H','50/50'],['F','Famille']] : [['G','Moi'],['H','50/50']], who)}</div>`}
     <div class="foot">Ne change que cette fois-ci (date, montant, pour qui). Les autres ${it.freq==='week'?'semaines':'mois'} ne bougent pas.</div>
     ${cur!==s.nom || D.amts[key]!=null || D.whos[key] ? `<div class="group"><button class="row addrow" data-a="moveback" style="justify-content:center">Remettre comme prévu (${dDay(s.nom)}${it.virtual?'':', '+eur(amountAt(it, s.nom))})</button></div>` : ''}
     ${it.virtual ? '<div class="foot">Montant calculé automatiquement dans l\'onglet Mélanie (ou ce qu\'elle a réellement payé, si tu l\'as noté).</div>' : `<div class="group">${skipped
@@ -836,10 +842,10 @@ async function reportPdf(){
     doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(...GREY); doc.text(l, x+7, y+8);
     doc.setFont('helvetica','bold'); doc.setFontSize(15); doc.setTextColor(...c); doc.text(p+M(Math.abs(v)), x+7, y+17); });
   y += 30;
-  const b24 = R.days[23] && R.days[23].b, bEnd = R.days[R.days.length-1].b;
+  const ED = endDay(Y, Mo), b24 = R.days[ED-1] && R.days[ED-1].b, bEnd = R.days[R.days.length-1].b;
   if(b24!=null){ doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(...GREY);
-    doc.text('Solde prévu au 24 '+MOIS[Mo].toLowerCase()+' : ', X0, y); doc.setFont('helvetica','bold'); doc.setTextColor(0,0,0); doc.text(M(b24), X0+doc.getTextWidth('Solde prévu au 24 '+MOIS[Mo].toLowerCase()+' : ')+1, y);
-    if(bEnd!=null){ doc.setFont('helvetica','normal'); doc.setTextColor(...GREY); const s2='Fin de mois : '; doc.text(s2+M(bEnd), X1, y, {align:'right'}); }
+    const lb = 'Solde prévu au '+ED+' '+MOIS[Mo].toLowerCase()+' : '; doc.text(lb, X0, y); doc.setFont('helvetica','bold'); doc.setTextColor(0,0,0); doc.text(M(b24), X0+doc.getTextWidth(lb)+1, y);
+    if(bEnd!=null && !SIMPLE()){ doc.setFont('helvetica','normal'); doc.setTextColor(...GREY); const s2='Fin de mois : '; doc.text(s2+M(bEnd), X1, y, {align:'right'}); }
     y += 8; }
   // Graphique 1 : revenus et dépenses jour par jour (+ courbe du solde)
   const title = t => { doc.setFont('helvetica','bold'); doc.setFontSize(13); doc.setTextColor(0,0,0); doc.text(t, X0, y); y += 4; };
@@ -868,7 +874,7 @@ async function reportPdf(){
     doc.setDrawColor(...DARK); doc.setLineWidth(.7);
     for(let i=1;i<bal.length;i++) doc.line(px(bal[i-1]), py(bal[i-1].b), px(bal[i]), py(bal[i].b));
     doc.setLineWidth(.15);
-    if(R.days[23] && R.days[23].b!=null){ const d = R.days[23]; doc.setFillColor(...DARK); doc.circle(px(d), py(d.b), 1.2, 'F'); doc.setFontSize(8); doc.setTextColor(...DARK); doc.text('24 : '+M(d.b), px(d), py(d.b)-2.5, {align:'center'}); }
+    if(R.days[ED-1] && R.days[ED-1].b!=null){ const d = R.days[ED-1]; doc.setFillColor(...DARK); doc.circle(px(d), py(d.b), 1.2, 'F'); doc.setFontSize(8); doc.setTextColor(...DARK); doc.text(ED+' : '+M(d.b), px(d), py(d.b)-2.5, {align:'center'}); }
     doc.setFontSize(7.5); doc.setTextColor(...GREY); R.days.forEach(d=>{ if(d.d===1 || d.d%5===0) doc.text(String(d.d), px(d), y2+h2+4, {align:'center'}); });
     y = y2+h2+12;
   }
@@ -978,6 +984,7 @@ document.addEventListener('click', async e=>{
         r.readAsText(file); };
       f.click(); return; }
     case 'layset': D.layout = b.dataset.v; save(); break;
+    case 'simple': D.simple = b.dataset.v==='1'; if(D.simple && S.screen==='mel') S.screen='set'; save(); toast(D.simple ? 'Version simplifiée' : 'Version complète'); break;
     case 'layout': D.layout = isDesk() ? 'mobile' : 'desktop'; save(); window.scrollTo(0,0); toast(isDesk() ? 'Format PC' : 'Format téléphone'); break;
     case 'theme': D.theme = b.dataset.v; save(); applyTheme(); break;
     case 'tick': { const k = b.dataset.k; if(D.done[k]) delete D.done[k]; else D.done[k] = true; save(); break; }
