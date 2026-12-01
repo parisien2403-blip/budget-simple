@@ -351,7 +351,14 @@ function monthView(){
 
 function tabsView(){
   const seg = `<div class="seg">${[['rev','Revenus'],['chg','Charges'],['mel','Mélanie']].map(([k,l])=>`<button class="${S.tab===k?'on':''}" data-a="tab" data-t="${k}">${l}</button>`).join('')}</div>`;
-  return seg + (!S.tab ? '' : S.tab==='mel' ? melView() : listView());
+  return seg + (!S.tab ? '' : S.tab==='mel' ? melView() : listView()) + `
+  <div class="sh" style="margin-top:8px">Sauvegarde</div>
+  <div class="group">
+    <button class="row addrow" data-a="export">Exporter mes données (fichier .json)</button>
+    <button class="row addrow" data-a="import">Importer un fichier .json</button>
+  </div>
+  <div class="foot">Pour passer de l'ordinateur au téléphone : exporte ici, envoie-toi le fichier, puis importe-le sur l'autre appareil.</div>
+  <input type="file" id="imp" accept=".json,application/json" style="display:none">`;
 }
 
 function listView(){
@@ -551,6 +558,20 @@ document.addEventListener('click', async e=>{
         if(isNaN(na) || na < 0){ toast('Montant invalide'); return; }
         if(base != null && r2(na) === base) delete D.amts[key]; else D.amts[key] = r2(na); }
       save(); S.sheet = null; if(v.slice(0,7)===iso(S.y,S.m,1).slice(0,7)) S.sel = v; toast('Enregistré pour cette fois-ci'); break; }
+    case 'export': {
+      const blob = new Blob([JSON.stringify(D, null, 1)], {type:'application/json'});
+      const u = URL.createObjectURL(blob), l = document.createElement('a');
+      l.href = u; l.download = 'budget-'+today()+'.json'; document.body.appendChild(l); l.click(); l.remove();
+      setTimeout(()=>URL.revokeObjectURL(u), 3000); toast('Fichier exporté'); return; }
+    case 'import': {
+      const f = $('#imp'); f.value = '';
+      f.onchange = () => { const file = f.files[0]; if(!file) return; const r = new FileReader();
+        r.onload = () => { let d; try{ d = JSON.parse(r.result); }catch(e){ toast('Fichier illisible'); return; }
+          if(!d || !Array.isArray(d.items)){ toast('Ce fichier ne vient pas de cette appli'); return; }
+          if(D.items.length && !confirm('Remplacer toutes les données actuelles par ce fichier ('+d.items.length+' revenus et charges) ?')) return;
+          localStorage.setItem(KEY, JSON.stringify(d)); D = load(); save(); S.sheet = null; S.tab = null; render(); toast('Données importées'); };
+        r.readAsText(file); };
+      f.click(); return; }
     case 'tick': { const k = b.dataset.k; if(D.done[k]) delete D.done[k]; else D.done[k] = true; save(); break; }
     case 'skip': D.moves[S.sheet.id+'|'+S.sheet.nom] = 'skip'; save(); S.sheet = null; toast('Annulée cette fois-ci'); break;
     case 'unskip': delete D.moves[S.sheet.id+'|'+S.sheet.nom]; save(); S.sheet = null; toast('Opération rétablie'); break;
