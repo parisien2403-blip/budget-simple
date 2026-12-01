@@ -339,7 +339,7 @@ function monthView(){
     <div class="row"><div class="l">Charges</div><div class="v neg">−${eur(chg)}</div></div>
     <div class="row"><div class="l"><b>Reste</b></div><div class="v ${rev-chg<0?'neg':''}"><b>${eur(rev-chg)}</b></div></div>
   </div>
-  ${occ.length ? `<div class="sh">Toutes les opérations · ${occ.filter(o=>!o.skipped && D.done[o.it.id+'|'+o.nom]).length}/${occ.filter(o=>!o.skipped).length} passées</div><div class="group">${occ.map(o=>occRow(o,true)).join('')}</div>` : ''}`;
+`;
 }
 
 function tabsView(){
