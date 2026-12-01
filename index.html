@@ -98,6 +98,8 @@ html.dark .tabbar{background:rgba(22,22,22,.86)}
 .plus{width:36px;height:36px;border-radius:50%;background:var(--fill);color:var(--accent);font-size:26px;line-height:34px;text-align:center;font-weight:400}
 .lay{width:36px;height:36px;border-radius:50%;background:var(--fill);color:var(--accent);display:flex;align-items:center;justify-content:center;margin-left:auto}
 .lay svg{width:20px;height:20px}
+.brandm{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:700;letter-spacing:-.2px}
+.brandm img{width:34px;height:34px;border-radius:9px;box-shadow:0 1px 3px rgba(0,0,0,.15)}
 .side{display:none}
 html.desk .tabbar{display:none}
 html.desk .side{display:flex;flex-direction:column;position:fixed;left:0;top:0;bottom:0;width:248px;padding:22px 14px;background:var(--card);border-right:.5px solid var(--sep);z-index:10}
@@ -379,7 +381,8 @@ function render(){
     if(desk && c2) c2.insertAdjacentHTML('afterbegin', balView());
     else { const tEl = document.querySelector('#app .title'); if(tEl) tEl.insertAdjacentHTML('afterend', S.view==='year' && desk ? '<div class="yearhero">'+balView()+'</div>' : balView()); }
   }
-  const bar = document.querySelector('#app .bar'); if(bar && !desk) bar.insertAdjacentHTML('beforeend', `<button class="lay" data-a="layout" aria-label="Passer au format PC">${LAY_ICO(false)}</button>`);
+  const bar = document.querySelector('#app .bar'); if(bar && !desk && !bar.children.length) bar.insertAdjacentHTML('afterbegin', '<div class="brandm"><img src="icon-192.png" alt=""><span>Budget</span></div>');
+  if(bar && !desk) bar.insertAdjacentHTML('beforeend', `<button class="lay" data-a="layout" aria-label="Passer au format PC">${LAY_ICO(false)}</button>`);
   if(!document.querySelector('.tabbar')) document.body.insertAdjacentHTML('beforeend', tabBar()); else document.querySelector('.tabbar').outerHTML = tabBar();
   if(!document.querySelector('.side')) document.body.insertAdjacentHTML('afterbegin', sideBar()); else document.querySelector('.side').outerHTML = sideBar();
   const ex = document.querySelector('.sheet');
