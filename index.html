@@ -82,6 +82,9 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .chk svg{width:13px;height:13px}
 .rowb{flex:1;min-width:0;display:flex;align-items:center;gap:12px;text-align:left}
 .row.done .l>span.lb{color:var(--sec)}
+.chk.pk{border-color:var(--blue)}.chk.pk.on{background:var(--blue)}
+.shx{display:flex;justify-content:space-between;align-items:baseline;margin:0 16px 7px}
+.shx .sh{margin:0}.shx button{color:var(--blue);font-size:15px}
 .pill{display:inline-block;font-size:12px;font-weight:600;border-radius:6px;padding:2px 7px;margin-left:8px;vertical-align:2px;color:#fff}
 .pill.M{background:#DB2777}.pill.H{background:var(--orange)}.pill.F{background:var(--blue)}
 .badge{display:inline-block;font-size:12px;color:var(--orange);margin-left:6px}
@@ -286,14 +289,14 @@ function freqTxt(it){
 
 /* ================= État de l'écran ================= */
 const T = new Date();
-let S = {view:'year', y:T.getFullYear(), m:T.getMonth(), sel:today(), tab:null, sheet:null};   // tab : null = onglets fermés
+let S = {view:'year', y:T.getFullYear(), m:T.getMonth(), sel:today(), tab:null, sheet:null, selMode:false, picked:[]};   // tab : null = onglets fermés
 
 function render(){
   $('#app').innerHTML = (S.view==='year' ? yearView() : monthView()) + tabsView();
   const tEl = document.querySelector('#app .title'); if(tEl) tEl.insertAdjacentHTML('afterend', balView());
   const ex = document.querySelector('.sheet');
   if(!S.sheet){ ex?.remove(); return; }
-  const inner = S.sheet.kind==='occ' ? occInner() : S.sheet.kind==='solde' ? soldeInner() : S.sheet.kind==='paid' ? paidInner() : S.sheet.kind==='adj' ? adjInner() : sheetInner();
+  const inner = S.sheet.kind==='bulk' ? bulkInner() : S.sheet.kind==='occ' ? occInner() : S.sheet.kind==='solde' ? soldeInner() : S.sheet.kind==='paid' ? paidInner() : S.sheet.kind==='adj' ? adjInner() : sheetInner();
   if(ex){ const p = ex.querySelector('.p'), sc = p.scrollTop; p.innerHTML = inner; p.scrollTop = sc; }
   else document.body.insertAdjacentHTML('beforeend', `<div class="sheet"><div class="bg" data-a="cancel"></div><div class="p">${inner}</div></div>`);
 }
@@ -314,7 +317,7 @@ const CHECK = '<svg viewBox="0 0 14 14"><path d="M2.5 7.5l3 3 6-7" fill="none" s
 function occRow(o, withDate){
   const rev = o.it.type==='rev', k = o.it.id+'|'+o.nom, done = !!D.done[k];
   const sub = [withDate ? dDay(o.date) : (rev ? 'Revenu' : 'Charge'), done ? 'passée' : '', o.skipped ? 'annulée cette fois-ci' : '', o.moved ? 'déplacée (prévue le '+dShort(o.nom)+')' : '', o.changed ? 'montant changé (prévu '+eur(o.base)+')' : ''].filter(Boolean).join(' · ');
-  return `<div class="row${done?' done':''}" style="${o.skipped?'opacity:.5':''}">${o.skipped ? '<span style="width:24px;flex:none"></span>' : `<button class="chk${done?' on':''}" data-a="tick" data-k="${k}" aria-label="${done?'Décocher':'Cocher comme passée'}">${done?CHECK:''}</button>`}<button class="rowb" data-a="occ" data-id="${o.it.id}" data-nom="${o.nom}"><div class="l"><span class="lb">${esc(o.it.label)}</span>${pill(o.it)}<div class="s">${sub}</div></div><div class="v ${rev?'pos':'neg'}" style="${o.skipped?'text-decoration:line-through':''}${done?';opacity:.6':''}">${rev?'+':'−'}${eur(o.amount)}</div>${ROW_CH}</button></div>`;
+  return `<div class="row${done?' done':''}" style="${o.skipped?'opacity:.5':''}">${S.selMode ? (()=>{ const on = S.picked.includes(k); return `<button class="chk pk${on?' on':''}" data-a="pick" data-k="${k}" aria-label="Sélectionner">${on?CHECK:''}</button>`; })() : o.skipped ? '<span style="width:24px;flex:none"></span>' : `<button class="chk${done?' on':''}" data-a="tick" data-k="${k}" aria-label="${done?'Décocher':'Cocher comme passée'}">${done?CHECK:''}</button>`}<button class="rowb" data-a="occ" data-id="${o.it.id}" data-nom="${o.nom}"><div class="l"><span class="lb">${esc(o.it.label)}</span>${pill(o.it)}<div class="s">${sub}</div></div><div class="v ${rev?'pos':'neg'}" style="${o.skipped?'text-decoration:line-through':''}${done?';opacity:.6':''}">${rev?'+':'−'}${eur(o.amount)}</div>${ROW_CH}</button></div>`;
 }
 
 function monthView(){
@@ -334,7 +337,9 @@ function monthView(){
   return `<div class="bar"><button class="link" data-a="back">${CHEV_L}<span>${y}</span></button></div>
   <div class="title"><span>${MOIS[m]}</span><span class="chev"><button data-a="pm" aria-label="Mois précédent">${CHEV_L}</button><button data-a="nm" aria-label="Mois suivant">${CHEV_R}</button></span></div>
   <div class="cal"><div class="wd">${JOURS.map(j=>`<div>${j}</div>`).join('')}</div><div class="days">${days}</div></div>
-  ${selIn ? `<div class="sh">${dLong(S.sel)}</div><div class="group">${dayOcc.length ? dayOcc.map(o=>occRow(o)).join('') : '<div class="empty">Rien ce jour-là.</div>'}<button class="row addrow" data-a="newday" data-t="chg">Ajouter une dépense ce jour</button><button class="row addrow" data-a="newday" data-t="rev">Ajouter un revenu ce jour</button></div><div class="foot">Coche le rond quand l'opération est passée sur ton compte. Touche-la pour la déplacer ou l'annuler cette fois-ci.</div>` : ''}
+  ${selIn ? `<div class="shx"><div class="sh">${dLong(S.sel)}</div>${dayOcc.filter(o=>!o.skipped).length>1 ? `<button data-a="selmode">${S.selMode?'Terminé':'Sélectionner'}</button>` : ''}</div><div class="group">${dayOcc.length ? dayOcc.map(o=>occRow(o)).join('') : '<div class="empty">Rien ce jour-là.</div>'}${S.selMode
+  ? `<button class="row addrow" data-a="pickall">${S.picked.length===dayOcc.filter(o=>!o.skipped).length?'Tout désélectionner':'Tout sélectionner'}</button><button class="row addrow" data-a="bulk" style="${S.picked.length?'':'opacity:.4'}"><b>Déplacer la sélection (${S.picked.length})</b></button>`
+  : `<button class="row addrow" data-a="newday" data-t="chg">Ajouter une dépense ce jour</button><button class="row addrow" data-a="newday" data-t="rev">Ajouter un revenu ce jour</button>`}</div><div class="foot">Coche le rond quand l'opération est passée sur ton compte. Touche-la pour la déplacer ou l'annuler cette fois-ci.</div>` : ''}
   <div class="sh">${MOIS[m]} ${y}</div>
   <div class="group sum">
     <div class="row"><div class="l">Revenus</div><div class="v pos">+${eur(rev)}</div></div>
@@ -500,6 +505,12 @@ function adjInner(){
     <div class="foot" style="margin-top:6px">Compté dans ce qu'elle te doit en ${MOIS[S.m].toLowerCase()} ${S.y}. Mets le montant de sa part (ex. la moitié pour une dépense 50/50).</div>
     ${s.isNew ? '' : '<div class="group"><button class="row danger" data-a="adjdel">Supprimer cette opération</button></div>'}`;
 }
+function bulkInner(){
+  return `<div class="grab"></div>
+    <div class="nav"><button class="link" data-a="cancel">Annuler</button><b>Déplacer ${S.picked.length} opération${S.picked.length>1?'s':''}</b><button class="link r" data-a="bulksave">OK</button></div>
+    <div class="group" style="margin-top:8px"><div class="row f"><label for="k-date">Nouvelle date</label><input type="date" id="k-date" value="${S.sel}"></div></div>
+    <div class="foot">Seulement cette fois-ci : les autres échéances ne bougent pas.</div>`;
+}
 function melText(){
   const {L, A, total, rep, due} = melanieMonth(S.y, S.m);
   const rate = it => it.who==='M' ? '100 %' : it.who==='H' ? '50 %' : pctTxt();
@@ -516,9 +527,17 @@ document.addEventListener('click', async e=>{
     case 'ny': S.y++; break;
     case 'om': S.m = +b.dataset.m; S.view = 'month'; { const t=today(); S.sel = t.slice(0,7)===iso(S.y,S.m,1).slice(0,7) ? t : iso(S.y,S.m,1); } window.scrollTo(0,0); break;
     case 'back': S.view = 'year'; window.scrollTo(0,0); break;
-    case 'pm': S.m--; if(S.m<0){ S.m=11; S.y--; } S.sel = iso(S.y,S.m,1); break;
-    case 'nm': S.m++; if(S.m>11){ S.m=0; S.y++; } S.sel = iso(S.y,S.m,1); break;
-    case 'sd': S.sel = b.dataset.d; break;
+    case 'pm': S.selMode = false; S.picked = []; S.m--; if(S.m<0){ S.m=11; S.y--; } S.sel = iso(S.y,S.m,1); break;
+    case 'nm': S.selMode = false; S.picked = []; S.m++; if(S.m>11){ S.m=0; S.y++; } S.sel = iso(S.y,S.m,1); break;
+    case 'sd': S.sel = b.dataset.d; S.selMode = false; S.picked = []; break;
+    case 'selmode': S.selMode = !S.selMode; S.picked = []; break;
+    case 'pick': { const k = b.dataset.k, i = S.picked.indexOf(k); if(i>=0) S.picked.splice(i,1); else S.picked.push(k); break; }
+    case 'pickall': { const all = occMonth(S.y,S.m).filter(o=>o.date===S.sel && !o.skipped).map(o=>o.it.id+'|'+o.nom); S.picked = S.picked.length===all.length ? [] : all; break; }
+    case 'bulk': if(!S.picked.length){ toast('Sélectionne au moins une opération'); return; } S.sheet = {kind:'bulk'}; break;
+    case 'bulksave': { const v = ($('#k-date')||{}).value; if(!v){ toast('Choisis une date'); return; }
+      for(const k of S.picked){ const nom = k.slice(k.indexOf('|')+1); if(v === nom) delete D.moves[k]; else D.moves[k] = v; }
+      const n = S.picked.length; save(); S.sheet = null; S.selMode = false; S.picked = [];
+      if(v.slice(0,7)===iso(S.y,S.m,1).slice(0,7)) S.sel = v; toast(n+' opération'+(n>1?'s':'')+' déplacée'+(n>1?'s':'')+' au '+dShort(v)); break; }
     case 'tab': S.tab = S.tab===b.dataset.t ? null : b.dataset.t; break;   // re-cliquer ferme l'onglet
     case 'new': openEditor(null); return;
     case 'newday': { const t = b.dataset.t; openEditor(null, {type:t, freq:'once', start:S.sel, wd:wdOf(S.sel), day:String(+S.sel.slice(8))}); return; }
