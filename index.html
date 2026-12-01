@@ -14,10 +14,10 @@
 :root{
   --bg:#F2F2F7; --card:#FFFFFF; --label:#000; --sec:rgba(60,60,67,.6); --ter:rgba(60,60,67,.3);
   --sep:rgba(60,60,67,.18); --fill:rgba(118,118,128,.12); --blue:#007AFF; --green:#34C759; --red:#FF3B30; --orange:#FF9500;
-  --today:#FF3B30; --sheet:#F2F2F7;
+  --today:#FF3B30; --sheet:#F2F2F7; --accent:#248A3D;
 }
 html.dark{ --bg:#000; --card:#1C1C1E; --label:#fff; --sec:rgba(235,235,245,.6); --ter:rgba(235,235,245,.3);
-    --sep:rgba(84,84,88,.6); --fill:rgba(118,118,128,.24); --blue:#0A84FF; --green:#30D158; --red:#FF453A; --orange:#FF9F0A; --today:#FF453A; --sheet:#1C1C1E; }
+    --sep:rgba(84,84,88,.6); --fill:rgba(118,118,128,.24); --blue:#0A84FF; --green:#30D158; --red:#FF453A; --orange:#FF9F0A; --today:#FF453A; --sheet:#1C1C1E; --accent:#30D158; }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--label);font:17px/1.3 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
@@ -82,6 +82,20 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .chk.pk{border-color:var(--blue)}.chk.pk.on{background:var(--blue)}
 .shx{display:flex;justify-content:space-between;align-items:baseline;margin:0 16px 7px}
 .shx .sh{margin:0}.shx button{color:var(--blue);font-size:15px}
+.wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:15;display:flex;justify-content:center;background:rgba(249,249,249,.86);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-top:.5px solid var(--sep);padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
+html.dark .tabbar{background:rgba(22,22,22,.86)}
+.tabbar .in{display:flex;width:100%;max-width:640px}
+.tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;font-weight:500;color:#8E8E93;padding-top:2px}
+.tabbar button svg{width:27px;height:27px}
+.tabbar button.on{color:var(--accent)}
+.hero{display:block;width:100%;text-align:left;border-radius:18px;padding:18px 18px 16px;margin-bottom:18px;color:#fff;background:linear-gradient(135deg,#1C5C43,#2E8B5A);box-shadow:0 8px 24px rgba(30,90,60,.25)}
+.hero .k{font-size:14px;opacity:.85}
+.hero .v{font-size:36px;font-weight:700;letter-spacing:-.6px;margin:2px 0 12px;font-variant-numeric:tabular-nums}
+.hero .row2{display:flex;justify-content:space-between;align-items:flex-end;border-top:1px solid rgba(255,255,255,.22);padding-top:10px;font-size:14px}
+.hero .row2 b{font-size:18px}
+.hero .set{font-size:16px;font-weight:600}
+.plus{width:36px;height:36px;border-radius:50%;background:var(--fill);color:var(--accent);font-size:26px;line-height:34px;text-align:center;font-weight:400}
 .pill{display:inline-block;font-size:12px;font-weight:600;border-radius:6px;padding:2px 7px;margin-left:8px;vertical-align:2px;color:#fff}
 .pill.M{background:#DB2777}.pill.H{background:var(--orange)}.pill.F{background:var(--blue)}
 .badge{display:inline-block;font-size:12px;color:var(--orange);margin-left:6px}
@@ -252,11 +266,11 @@ function balanceAt(D2){
   return r2(D.solde.amount + (D2 >= ref ? sum : -sum));
 }
 function balView(){
-  if(!D.solde) return `<button class="bal" data-a="solde"><div class="set">Indique le solde de ton compte pour voir ton solde du jour et ton solde au 24 ›</div></button>`;
+  if(!D.solde) return `<button class="hero" data-a="solde"><div class="k">Mon compte</div><div class="set" style="margin-top:6px">Indique le solde de ton compte pour voir ton solde du jour et ton solde au 24 ›</div></button>`;
   const t = today(), [y,m,d] = t.split('-').map(Number);
   const d24 = d <= 24 ? iso(y, m-1, 24) : iso(y, m, 24);
   const b1 = balanceAt(t), b2 = balanceAt(d24);
-  return `<button class="bal" data-a="solde"><div><div class="k">Solde du jour</div><div class="v ${b1<0?'neg':''}">${eur(b1)}</div></div><div><div class="k">Solde au ${dShort(d24).replace(/ \d{4}$/,'')}</div><div class="v ${b2<0?'neg':''}">${eur(b2)}</div></div></button>`;
+  return `<button class="hero" data-a="solde"><div class="k">Solde du jour</div><div class="v">${eur(b1)}</div><div class="row2"><span>Solde au ${dShort(d24).replace(/ \d{4}$/,'')}</span><b>${eur(b2)}</b></div></button>`;
 }
 function soldeInner(){
   const s = S.sheet;
@@ -294,11 +308,17 @@ function freqTxt(it){
 
 /* ================= État de l'écran ================= */
 const T = new Date();
-let S = {view:'year', y:T.getFullYear(), m:T.getMonth(), sel:today(), tab:null, sheet:null, selMode:false, picked:[]};   // tab : null = onglets fermés
+let S = {view:'year', y:T.getFullYear(), m:T.getMonth(), sel:today(), tab:null, screen:'home', sheet:null, selMode:false, picked:[]};   // tab : null = onglets fermés
 
 function render(){
-  $('#app').innerHTML = (S.view==='year' ? yearView() : monthView()) + tabsView();
-  const tEl = document.querySelector('#app .title'); if(tEl) tEl.insertAdjacentHTML('afterend', balView());
+  const sc = S.screen;
+  $('#app').innerHTML = sc==='home' ? (S.view==='year' ? yearView() : monthView())
+    : sc==='rev' ? screenTitle('Revenus', true) + listView()
+    : sc==='chg' ? screenTitle('Charges', true) + listView()
+    : sc==='mel' ? screenTitle('Mélanie') + melView()
+    : setView();
+  if(sc==='home'){ const tEl = document.querySelector('#app .title'); if(tEl) tEl.insertAdjacentHTML('afterend', balView()); }
+  if(!document.querySelector('.tabbar')) document.body.insertAdjacentHTML('beforeend', tabBar()); else document.querySelector('.tabbar').outerHTML = tabBar();
   const ex = document.querySelector('.sheet');
   if(!S.sheet){ ex?.remove(); return; }
   const inner = S.sheet.kind==='bulk' ? bulkInner() : S.sheet.kind==='occ' ? occInner() : S.sheet.kind==='solde' ? soldeInner() : S.sheet.kind==='paid' ? paidInner() : S.sheet.kind==='adj' ? adjInner() : sheetInner();
@@ -354,10 +374,25 @@ function monthView(){
 `;
 }
 
-function tabsView(){
-  const seg = `<div class="seg">${[['rev','Revenus'],['chg','Charges'],['mel','Mélanie']].map(([k,l])=>`<button class="${S.tab===k?'on':''}" data-a="tab" data-t="${k}">${l}</button>`).join('')}</div>`;
-  return seg + (!S.tab ? '' : S.tab==='mel' ? melView() : listView()) + `
-  <div class="sh" style="margin-top:8px">Apparence</div>
+const ICO = {
+  home:'<svg viewBox="0 0 28 28"><rect x="4" y="6" width="20" height="18" rx="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 11h20M9.5 3.5v5M18.5 3.5v5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="10" cy="16" r="1.4" fill="currentColor"/><circle cx="14" cy="16" r="1.4" fill="currentColor"/><circle cx="18" cy="16" r="1.4" fill="currentColor"/><circle cx="10" cy="20" r="1.4" fill="currentColor"/></svg>',
+  rev:'<svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="10.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M14 8.5v11M9.5 15l4.5 4.5 4.5-4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  chg:'<svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="10.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M14 19.5v-11M9.5 13L14 8.5l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  mel:'<svg viewBox="0 0 28 28"><circle cx="11" cy="10" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.5 23c.8-4 3.8-6.2 7.5-6.2s6.7 2.2 7.5 6.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="19.5" cy="9.5" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20.5 15.5c2.6.4 4.4 2.3 4.9 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  set:'<svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="3.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M14 3.5l2 2.6 3.2-.7.7 3.2 2.6 2-1.6 2.9 1.6 2.9-2.6 2-.7 3.2-3.2-.7-2 2.6-2-2.6-3.2.7-.7-3.2-2.6-2 1.6-2.9-1.6-2.9 2.6-2 .7-3.2 3.2.7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>'
+};
+function tabBar(){
+  return `<nav class="tabbar"><div class="in">${[['home','Calendrier'],['rev','Revenus'],['chg','Charges'],['mel','Mélanie'],['set','Réglages']].map(([k,l])=>`<button class="${S.screen===k?'on':''}" data-a="go" data-s="${k}">${ICO[k]}<span>${l}</span></button>`).join('')}</div></nav>`;
+}
+function screenTitle(t, plus){ return `<div class="bar"></div><div class="title"><span>${t}</span>${plus?'<button class="plus" data-a="new" aria-label="Ajouter">+</button>':''}</div>`; }
+function setView(){
+  return screenTitle('Réglages') + `
+  <div class="sh">Mon compte</div>
+  <div class="group"><button class="row" data-a="solde"><div class="l">Solde de départ<div class="s">${D.solde ? eur(D.solde.amount)+' au '+dShort(D.solde.date) : 'pas encore indiqué'}</div></div>${ROW_CH}</button></div>
+  <div class="sh">Mélanie</div>
+  <div class="group"><div class="row f"><label for="pct">Part Famille</label><input id="pct" inputmode="decimal" value="${String(D.pct).replace('.',',')}"><span style="color:var(--sec)">%</span></div></div>
+  <div class="foot">Charges : Mélanie = 100 % · 50/50 = la moitié · Famille = ce pourcentage. Revenus 50/50 : la moitié est déduite.</div>
+  <div class="sh">Apparence</div>
   <div style="margin-bottom:22px">${segH('theme', [['light','Clair'],['dark','Sombre'],['auto','Auto']], D.theme||'light')}</div>
   <div class="sh">Sauvegarde</div>
   <div class="group">
@@ -369,7 +404,7 @@ function tabsView(){
 }
 
 function listView(){
-  const type = S.tab, t = today();
+  const type = S.screen, t = today(); S.tab = type;
   const items = D.items.filter(i=>i.type===type).sort((a,b)=>(a.freq===b.freq?0:a.freq==='month'?-1:1) || (a.day||0)-(b.day||0) || a.label.localeCompare(b.label));
   const rows = items.map(it=>{
     const cur = amountAt(it, t), ended = it.end && it.end < t, future = it.start > t;
@@ -401,9 +436,7 @@ function melView(){
   <div class="foot">Pour corriger ce qu'elle te doit ce mois-ci (dépenses oubliées, avance…). Ça ne change pas ton budget.</div>
   ${L.length || A.length ? '<div class="group"><button class="row addrow" data-a="sharemel" style="justify-content:center">Envoyer le récapitulatif à Mélanie</button></div>' : ''}
   <div class="foot" style="margin-top:0">Ce montant est ajouté automatiquement à tes revenus le 1er du mois. Pour le décaler (salaire le 2 ou le 3), touche-le dans le calendrier.</div>
-  <div class="sh">Réglage</div>
-  <div class="group"><div class="row f"><label for="pct">Part Famille</label><input id="pct" inputmode="decimal" value="${String(D.pct).replace('.',',')}"><span style="color:var(--sec)">%</span></div></div>
-  <div class="foot">Charges : Mélanie = 100 % · 50/50 = la moitié · Famille = ce pourcentage. Revenus 50/50 : la moitié est déduite.</div>`;
+  <div class="foot">Part Famille : ${pctTxt()} (modifiable dans Réglages).</div>`;
 }
 
 /* ================= Fiche d'un revenu / d'une charge ================= */
@@ -552,7 +585,7 @@ document.addEventListener('click', async e=>{
       for(const k of S.picked){ const nom = k.slice(k.indexOf('|')+1); if(v === nom) delete D.moves[k]; else D.moves[k] = v; }
       const n = S.picked.length; save(); S.sheet = null; S.selMode = false; S.picked = [];
       if(v.slice(0,7)===iso(S.y,S.m,1).slice(0,7)) S.sel = v; toast(n+' opération'+(n>1?'s':'')+' déplacée'+(n>1?'s':'')+' au '+dShort(v)); break; }
-    case 'tab': S.tab = S.tab===b.dataset.t ? null : b.dataset.t; break;   // re-cliquer ferme l'onglet
+    case 'go': if(S.screen===b.dataset.s && b.dataset.s==='home'){ S.view='year'; } S.screen = b.dataset.s; S.selMode=false; S.picked=[]; window.scrollTo(0,0); break;
     case 'new': openEditor(null); return;
     case 'newday': { const t = b.dataset.t; openEditor(null, {type:t, freq:'once', start:S.sel, wd:wdOf(S.sel), day:String(+S.sel.slice(8))}); return; }
     case 'ed': { const it = D.items.find(x=>x.id===b.dataset.id); if(it){ S.tab = it.type; S.sheet = null; openEditor(it); } return; }
