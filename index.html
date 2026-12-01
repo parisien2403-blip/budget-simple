@@ -107,6 +107,7 @@ html.dark .tabbar{background:rgba(22,22,22,.86)}
 .mtiles .cur{box-shadow:inset 0 0 0 2px var(--today)}
 .mtiles .cur .mn{color:var(--today)}
 .mtiles .mt:active{transform:scale(.97)}
+.brandbar{margin-bottom:4px}
 .brandm{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:700;letter-spacing:-.2px}
 .brandm img{width:34px;height:34px;border-radius:9px;box-shadow:0 1px 3px rgba(0,0,0,.15)}
 .side{display:none}
@@ -390,7 +391,9 @@ function render(){
     if(desk && c2) c2.insertAdjacentHTML('afterbegin', balView());
     else { const tEl = document.querySelector('#app .title'); if(tEl) tEl.insertAdjacentHTML('afterend', S.view==='year' && desk ? '<div class="yearhero">'+balView()+'</div>' : balView()); }
   }
-  const bar = document.querySelector('#app .bar'); if(bar && !desk && !bar.children.length) bar.insertAdjacentHTML('afterbegin', '<div class="brandm"><img src="icon-192.png" alt=""><span>Budget</span></div>');
+  let bar = document.querySelector('#app .bar'); const BRAND = '<div class="brandm"><img src="icon-192.png" alt=""><span>Budget</span></div>';
+  if(bar && !desk && bar.children.length){ bar.insertAdjacentHTML('beforebegin', '<div class="bar brandbar">'+BRAND+'</div>'); bar = bar.previousElementSibling; }
+  else if(bar && !desk) bar.insertAdjacentHTML('afterbegin', BRAND);
   if(bar && !desk) bar.insertAdjacentHTML('beforeend', `<button class="lay" data-a="layout" aria-label="Passer au format PC">${LAY_ICO(false)}</button>`);
   if(!document.querySelector('.tabbar')) document.body.insertAdjacentHTML('beforeend', tabBar()); else document.querySelector('.tabbar').outerHTML = tabBar();
   if(!document.querySelector('.side')) document.body.insertAdjacentHTML('afterbegin', sideBar()); else document.querySelector('.side').outerHTML = sideBar();
