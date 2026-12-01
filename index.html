@@ -175,6 +175,13 @@ html.desk .row:not(.f):hover{background:rgba(120,120,128,.06)}
 .seg button.on{background:var(--card);box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04)}
 html.dark .seg button.on{background:#636366}
 .addrow{color:var(--blue)}
+.group:empty{display:none}
+.addbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:-10px 0 24px}
+.addb{display:flex;align-items:center;justify-content:center;gap:8px;height:48px;border-radius:12px;font-size:16px;font-weight:600;color:#fff}
+.addb span{font-size:22px;font-weight:500;line-height:1}
+.addb.rev{background:var(--green)}
+.addb.chg{background:var(--red)}
+.addb:active{opacity:.8;transform:scale(.98)}
 
 /* Feuille modale */
 .sheet{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center}
@@ -466,7 +473,7 @@ function monthView(){
   <div class="cal"><div class="wd">${JOURS.map(j=>`<div>${j}</div>`).join('')}</div><div class="days">${days}</div></div></div><div class="mcol2">
   ${selIn ? `<div class="shx"><div class="sh">${dLong(S.sel)}</div>${dayOcc.filter(o=>!o.skipped).length>1 ? `<button data-a="selmode">${S.selMode?'Terminé':'Sélectionner'}</button>` : ''}</div><div class="group">${dayOcc.length ? dayOcc.map(o=>occRow(o)).join('') : '<div class="empty">Rien ce jour-là.</div>'}${S.selMode
   ? `<button class="row addrow" data-a="pickall">${S.picked.length===dayOcc.filter(o=>!o.skipped).length?'Tout désélectionner':'Tout sélectionner'}</button><button class="row addrow" data-a="bulk" style="${S.picked.length?'':'opacity:.4'}"><b>Déplacer la sélection (${S.picked.length})</b></button>`
-  : `<button class="row addrow" data-a="newday" data-t="chg">Ajouter une dépense ce jour</button><button class="row addrow" data-a="newday" data-t="rev">Ajouter un revenu ce jour</button>`}</div><div class="foot">Coche le rond quand l'opération est passée sur ton compte. Touche-la pour la déplacer ou l'annuler cette fois-ci.</div>` : ''}
+  : ''}</div>${S.selMode ? '' : `<div class="addbtns"><button class="addb rev" data-a="newday" data-t="rev"><span>+</span>Revenu</button><button class="addb chg" data-a="newday" data-t="chg"><span>−</span>Dépense</button></div>`}<div class="foot">Coche le rond quand l'opération est passée sur ton compte. Touche-la pour la déplacer ou l'annuler cette fois-ci.</div>` : ''}
   </div></div>
 `;
 }
