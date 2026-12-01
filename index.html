@@ -122,7 +122,7 @@ function load(){
   if(!d || !Array.isArray(d.items)) d = {v:2, items:[]};
   d.moves = d.moves || {};          // opérations déplacées : "id|date prévue" -> nouvelle date
   if(d.pct == null) d.pct = 26.803; // part de Mélanie dans les charges Famille (%)
-  d.items.forEach(it=>{ it.freq = it.freq || 'month'; if(it.type==='chg') it.who = it.who || 'G'; });
+  d.items.forEach(it=>{ it.freq = it.freq || 'month'; it.who = it.who || 'G'; });
   return d;
 }
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(D)); }catch(e){ toast('Erreur de sauvegarde'); } }
@@ -149,8 +149,8 @@ const dShort = s => { const [y,m,d]=s.split('-').map(Number); return d+' '+ABR[m
 const dDay = s => { const [y,m,d]=s.split('-').map(Number); return JSEM[wdOf(s)]+' '+d+' '+ABR[m-1]; };
 const pctTxt = () => String(D.pct).replace('.',',')+' %';
 const WHO = {G:'Moi', M:'Mélanie', H:'50/50', F:'Famille'};
-const pill = it => it.type==='chg' && it.who && it.who!=='G' ? `<span class="pill ${it.who}">${WHO[it.who]}</span>` : '';
-const share = it => it.type!=='chg' ? 0 : it.who==='M' ? 1 : it.who==='H' ? .5 : it.who==='F' ? D.pct/100 : 0;
+const pill = it => it.who && it.who!=='G' ? `<span class="pill ${it.who}">${WHO[it.who]}</span>` : '';
+const share = it => it.type!=='chg' ? (it.who==='H' ? -.5 : 0) : it.who==='M' ? 1 : it.who==='H' ? .5 : it.who==='F' ? D.pct/100 : 0;
 const CHEV_L = '<svg viewBox="0 0 12 20"><path d="M10 2L2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const CHEV_R = '<svg viewBox="0 0 12 20"><path d="M2 2l8 8-8 8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const ROW_CH = '<svg class="ch" viewBox="0 0 8 14"><path d="M1 1l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -193,7 +193,8 @@ function occMonth(y, m){
   return out.sort((p,q)=>p.date.localeCompare(q.date) || p.it.label.localeCompare(q.it.label));
 }
 function melanieMonth(y, m){
-  const L = occMonth(y, m).filter(o=>o.it.type==='chg' && share(o.it)>0).map(o=>({...o, part: r2(o.amount*share(o.it))}));
+  // charges partagées (+) et revenus 50/50 (− la moitié, déduite de ce qu'elle doit)
+  const L = occMonth(y, m).filter(o=>share(o.it)!==0).map(o=>({...o, part: r2(o.amount*share(o.it))}));
   return {L, total: r2(L.reduce((s,o)=>s+o.part, 0))};
 }
 function freqTxt(it){
@@ -280,13 +281,14 @@ function listView(){
 function melView(){
   const {y, m} = S, {L, total} = melanieMonth(y, m);
   const rate = it => it.who==='M' ? '100 %' : it.who==='H' ? '50 %' : pctTxt();
+  const nC = L.filter(o=>o.part>0).length, nR = L.length - nC;
   return `<div class="group"><div class="row"><button class="link" data-a="pm" aria-label="Mois précédent">${CHEV_L}</button><div class="l" style="text-align:center;font-weight:600">${MOIS[m]} ${y}</div><button class="link" data-a="nm" aria-label="Mois suivant">${CHEV_R}</button></div></div>
-  <div class="group sum"><div class="row"><div class="l"><b>Mélanie te doit</b><div class="s">${L.length} charge${L.length>1?'s':''} partagée${L.length>1?'s':''}</div></div><div class="v" style="color:#DB2777;font-size:22px"><b>${eur(total)}</b></div></div></div>
-  ${L.length ? `<div class="group">${L.map(o=>`<div class="row"><div class="l">${esc(o.it.label)}${pill(o.it)}<div class="s">${dDay(o.date)} · ${rate(o.it)} de ${eur(o.amount)}</div></div><div class="v">${eur(o.part)}</div></div>`).join('')}</div>
-    <div class="group"><button class="row addrow" data-a="sharemel" style="justify-content:center">Envoyer le récapitulatif à Mélanie</button></div>` : '<div class="foot" style="margin-top:0">Aucune charge Mélanie, 50/50 ou Famille ce mois-ci.</div>'}
+  <div class="group sum"><div class="row"><div class="l"><b>Mélanie te doit</b><div class="s">${nC} charge${nC>1?'s':''} partagée${nC>1?'s':''}${nR?` · ${nR} revenu${nR>1?'s':''} 50/50 déduit${nR>1?'s':''}`:''}</div></div><div class="v" style="color:#DB2777;font-size:22px"><b>${eur(total)}</b></div></div></div>
+  ${L.length ? `<div class="group">${L.map(o=>`<div class="row"><div class="l">${esc(o.it.label)}${pill(o.it)}<div class="s">${dDay(o.date)} · ${o.part<0?'revenu · ':''}${rate(o.it)} de ${eur(o.amount)}</div></div><div class="v ${o.part<0?'pos':''}">${o.part<0?'−'+eur(-o.part):eur(o.part)}</div></div>`).join('')}</div>
+    <div class="group"><button class="row addrow" data-a="sharemel" style="justify-content:center">Envoyer le récapitulatif à Mélanie</button></div>` : '<div class="foot" style="margin-top:0">Rien à partager ce mois-ci.</div>'}
   <div class="sh">Réglage</div>
   <div class="group"><div class="row f"><label for="pct">Part Famille</label><input id="pct" inputmode="decimal" value="${String(D.pct).replace('.',',')}"><span style="color:var(--sec)">%</span></div></div>
-  <div class="foot">Mélanie = 100 % du montant · 50/50 = la moitié · Famille = ce pourcentage.</div>`;
+  <div class="foot">Charges : Mélanie = 100 % · 50/50 = la moitié · Famille = ce pourcentage. Revenus 50/50 : la moitié est déduite.</div>`;
 }
 
 /* ================= Fiche d'un revenu / d'une charge ================= */
@@ -314,7 +316,8 @@ function sheetInner(){
       <div class="row f"><label for="e-label">Libellé</label><input id="e-label" placeholder="${s.type==='rev'?'ex. Salaire':'ex. Courses'}" value="${esc(s.label)}"></div>
       <div class="row f"><label for="e-amount">Montant</label><input id="e-amount" inputmode="decimal" placeholder="0,00 €" value="${esc(s.amount)}"></div>
     </div>
-    ${s.type==='chg' ? `<div class="sh">Pour qui ?</div><div style="margin-bottom:22px">${segH('who', [['G','Moi'],['M','Mélanie'],['H','50/50'],['F','Famille']], s.who)}</div>` : ''}
+    <div class="sh">Pour qui ?</div><div style="margin-bottom:${s.type==='rev'?'8':'22'}px">${segH('who', s.type==='chg' ? [['G','Moi'],['M','Mélanie'],['H','50/50'],['F','Famille']] : [['G','Moi'],['H','50/50']], s.who)}</div>
+    ${s.type==='rev' ? '<div class="foot" style="margin-top:0">50/50 : ne change rien à ton budget, mais la moitié est déduite de ce que Mélanie te doit.</div>' : ''}
     <div class="sh">Répétition</div>
     <div style="margin-bottom:10px">${segH('freq', [['month','Chaque mois'],['week','Chaque semaine'],['once','Une fois']], s.freq)}</div>
     <div class="group">
@@ -353,7 +356,7 @@ function commit(){
   const it = {id:s.id, type:s.type, label, freq:s.freq, start:s.start, end:s.freq==='once' ? '' : (s.end||''), paliers:[{from:s.start, amount}, ...extra]};
   if(s.freq==='month') it.day = day;
   if(s.freq==='week') it.wd = s.wd;
-  if(s.type==='chg') it.who = s.who;
+  it.who = s.type==='rev' && !['G','H'].includes(s.who) ? 'G' : s.who;
   const i = D.items.findIndex(x=>x.id===it.id);
   if(i>=0) D.items[i] = it; else D.items.push(it);
   save(); S.sheet = null; render(); toast(s.isNew ? (s.type==='rev'?'Revenu ajouté':'Charge ajoutée') : 'Enregistré');
@@ -378,7 +381,7 @@ function occInner(){
 function melText(){
   const {L, total} = melanieMonth(S.y, S.m);
   const rate = it => it.who==='M' ? '100 %' : it.who==='H' ? '50 %' : pctTxt();
-  return [`Ce que tu me dois — ${MOIS[S.m]} ${S.y}`, '', ...L.map(o=>`• ${dShort(o.date)} ${o.it.label} : ${rate(o.it)} de ${eur(o.amount)} = ${eur(o.part)}`), '', `Total : ${eur(total)}`].join('\n');
+  return [`Ce que tu me dois — ${MOIS[S.m]} ${S.y}`, '', ...L.map(o=>o.part<0 ? `• ${dShort(o.date)} ${o.it.label} (revenu) : 50 % de ${eur(o.amount)} = −${eur(-o.part)}` : `• ${dShort(o.date)} ${o.it.label} : ${rate(o.it)} de ${eur(o.amount)} = ${eur(o.part)}`), '', `Total : ${eur(total)}`].join('\n');
 }
 
 /* ================= Actions ================= */
