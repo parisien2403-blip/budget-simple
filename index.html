@@ -124,6 +124,8 @@ html.dark .tabbar{background:rgba(22,22,22,.86)}
 .icopick .ip i{font-style:normal;font-size:10px;color:var(--sec);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:58px}
 .icopick .ip.on{background:var(--fill);box-shadow:inset 0 0 0 2px var(--accent)}
 .icopick .ip.on i{color:var(--label);font-weight:600}
+.qrbox{display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px 16px 14px;text-align:center;font-size:14px;color:var(--sec);border-bottom:.5px solid var(--sep)}
+.qrbox img{width:200px;height:200px;border-radius:12px;background:#fff;padding:6px}
 .brandbar{margin-bottom:4px}
 .brandm{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:700;letter-spacing:-.2px}
 .brandm img{width:34px;height:34px;border-radius:9px;box-shadow:0 1px 3px rgba(0,0,0,.15)}
@@ -540,6 +542,10 @@ function setView(){
   <div class="group"><div class="row"><button class="link" data-a="rpm" aria-label="Mois précédent">${CHEV_L}</button><div class="l" style="text-align:center;font-weight:600">${MOIS[S.rp.m]} ${S.rp.y}</div><button class="link" data-a="rnm" aria-label="Mois suivant">${CHEV_R}</button></div>
   <button class="row addrow" data-a="reppdf" style="justify-content:center"><b>Créer le PDF avec graphiques</b></button></div>
   <div class="foot">Revenus et dépenses jour par jour, évolution du solde, total de chaque catégorie (d'après les icônes) et détail des opérations.</div>
+  <div class="sh">Partager l'appli</div>
+  <div class="group"><div class="qrbox"><img src="qr.png" alt="QR code de l'appli"><div>Scanne ce code avec l'appareil photo du téléphone de Mélanie pour ouvrir l'appli.</div></div>
+  <button class="row addrow" data-a="shareapp" style="justify-content:center"><b>Envoyer le lien</b></button></div>
+  <div class="foot">Elle aura l'appli, mais vide : chaque téléphone garde ses propres données. Pour lui donner les tiennes, utilise « Exporter mes données » plus bas et envoie-lui le fichier.</div>
   <div class="sh">Format</div>
   <div style="margin-bottom:22px">${segH('layset', [['mobile','Téléphone'],['desktop','PC']], isDesk()?'desktop':'mobile')}</div>
   <div class="sh">Apparence</div>
@@ -1011,6 +1017,9 @@ document.addEventListener('click', async e=>{
     case 'rpm': { const d = new Date(S.rp.y, S.rp.m-1, 1); S.rp = {y:d.getFullYear(), m:d.getMonth()}; break; }
     case 'rnm': { const d = new Date(S.rp.y, S.rp.m+1, 1); S.rp = {y:d.getFullYear(), m:d.getMonth()}; break; }
     case 'reppdf': reportPdf(); return;
+    case 'shareapp': { const url = 'https://parisien2403-blip.github.io/budget-simple/';
+      if(navigator.share) navigator.share({title:'Budget', text:'Notre appli Budget :', url}).catch(()=>{});
+      else { navigator.clipboard && navigator.clipboard.writeText(url); toast('Lien copié'); } return; }
     case 'sharemel': { const txt = melText();
       try{ if(navigator.share){ await navigator.share({title:'Récapitulatif', text:txt}); return; } }catch(err){ if(err && err.name==='AbortError') return; }
       try{ await navigator.clipboard.writeText(txt); toast('Récapitulatif copié'); }catch(err){ toast('Copie impossible'); } return; }
