@@ -98,12 +98,16 @@ html.dark .tabbar{background:rgba(22,22,22,.86)}
 .plus{width:36px;height:36px;border-radius:50%;background:var(--fill);color:var(--accent);font-size:26px;line-height:34px;text-align:center;font-weight:400}
 .lay{width:36px;height:36px;border-radius:50%;background:var(--fill);color:var(--accent);display:flex;align-items:center;justify-content:center;margin-left:auto}
 .lay svg{width:20px;height:20px}
-.mlist .mrow{min-height:64px}
-.mlist .mt{font-size:17px;font-weight:600}
-.mlist .past .mt{color:var(--sec)}
-.mlist .now{display:inline-block;margin-left:8px;font-size:11px;font-weight:600;color:#fff;background:var(--today);border-radius:6px;padding:2px 7px;vertical-align:2px}
-.mlist .s .pos{color:var(--green,#34C759)} .mlist .s .neg{color:var(--red)}
-.mlist .v{text-align:right} .mlist .v .ms{font-size:11px;color:var(--sec);margin-bottom:1px} .mlist .v b{font-size:16px} .mlist .v b.neg{color:var(--red)}
+.mtiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:24px}
+.mtiles .mt{background:var(--card);border-radius:14px;padding:12px 10px 11px;text-align:left;display:flex;flex-direction:column;min-width:0}
+.mtiles .mn{font-size:15px;font-weight:600;color:var(--label)}
+.mtiles .ml{font-size:11px;color:var(--sec);margin-top:6px}
+.mtiles .mv{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.3px}
+.mtiles .mv.neg{color:var(--red)}
+.mtiles .past{opacity:.55}
+.mtiles .cur{box-shadow:inset 0 0 0 2px var(--today)}
+.mtiles .cur .mn{color:var(--today)}
+.mtiles .mt:active{transform:scale(.97)}
 .brandm{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:700;letter-spacing:-.2px}
 .brandm img{width:34px;height:34px;border-radius:9px;box-shadow:0 1px 3px rgba(0,0,0,.15)}
 .side{display:none}
@@ -412,15 +416,14 @@ function yearView(){
   else html += '</div>';
   return html;
 }
-// Format téléphone : un onglet par mois (revenus, charges, reste et solde en fin de mois)
+// Format téléphone : tuiles de mois, 3 par ligne, avec le solde au 24 de chaque mois
 function monthList(){
   const now = new Date(), cy = now.getFullYear(), cm = now.getMonth();
-  let h = '<div class="group mlist">';
+  let h = '<div class="mtiles">';
   for(let m=0; m<12; m++){
-    let rev = 0, chg = 0;
-    for(const o of occMonth(S.y, m)){ if(o.skipped) continue; if(o.it.type==='rev') rev += o.amount; else chg += o.amount; }
-    const eom = iso(S.y, m, dim(S.y, m)), end = D.solde && eom >= D.solde.date ? balanceAt(eom) : null, cur = S.y===cy && m===cm, past = S.y<cy || (S.y===cy && m<cm);
-    h += `<button class="row mrow${cur?' cur':''}${past?' past':''}" data-a="om" data-m="${m}"><div class="l"><span class="mt">${MOIS[m]}</span>${cur?'<span class="now">En cours</span>':''}<div class="s"><span class="pos">+${eur(rev)}</span> · <span class="neg">−${eur(chg)}</span></div></div><div class="v"><div class="ms">Fin de mois</div><b class="${end!=null&&end<0?'neg':''}">${end==null?'—':eur(end)}</b></div>${ROW_CH}</button>`;
+    const d24 = iso(S.y, m, 24), v = D.solde && d24 >= D.solde.date ? balanceAt(d24) : null;
+    const cur = S.y===cy && m===cm, past = S.y<cy || (S.y===cy && m<cm);
+    h += `<button class="mt${cur?' cur':''}${past?' past':''}" data-a="om" data-m="${m}"><div class="mn">${MOIS[m]}</div><div class="ml">au 24</div><div class="mv${v!=null&&v<0?' neg':''}">${v==null?'—':eur(v)}</div></button>`;
   }
   return h + '</div>';
 }
