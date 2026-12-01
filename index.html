@@ -98,11 +98,10 @@ html.dark .tabbar{background:rgba(22,22,22,.86)}
 .plus{width:36px;height:36px;border-radius:50%;background:var(--fill);color:var(--accent);font-size:26px;line-height:34px;text-align:center;font-weight:400}
 .lay{width:36px;height:36px;border-radius:50%;background:var(--fill);color:var(--accent);display:flex;align-items:center;justify-content:center;margin-left:auto}
 .lay svg{width:20px;height:20px}
-.mtiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:24px}
-.mtiles .mt{background:var(--card);border-radius:14px;padding:12px 10px 11px;text-align:left;display:flex;flex-direction:column;min-width:0}
-.mtiles .mn{font-size:15px;font-weight:600;color:var(--label)}
-.mtiles .ml{font-size:11px;color:var(--sec);margin-top:6px}
-.mtiles .mv{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.3px}
+.mtiles{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:16px}
+.mtiles .mt{background:var(--card);border-radius:11px;padding:7px 9px;text-align:left;display:flex;flex-direction:column;min-width:0}
+.mtiles .mn{font-size:13px;font-weight:600;color:var(--label)}
+.mtiles .mv{font-size:14px;font-weight:700;margin-top:1px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.3px}
 .mtiles .mv.neg{color:var(--red)}
 .mtiles .past{opacity:.55}
 .mtiles .cur{box-shadow:inset 0 0 0 2px var(--today)}
@@ -419,11 +418,11 @@ function yearView(){
 // Format téléphone : tuiles de mois, 3 par ligne, avec le solde au 24 de chaque mois
 function monthList(){
   const now = new Date(), cy = now.getFullYear(), cm = now.getMonth();
-  let h = '<div class="mtiles">';
+  let h = '<div class="sh">Solde au 24 de chaque mois</div><div class="mtiles">';
   for(let m=0; m<12; m++){
     const d24 = iso(S.y, m, 24), v = D.solde && d24 >= D.solde.date ? balanceAt(d24) : null;
     const cur = S.y===cy && m===cm, past = S.y<cy || (S.y===cy && m<cm);
-    h += `<button class="mt${cur?' cur':''}${past?' past':''}" data-a="om" data-m="${m}"><div class="mn">${MOIS[m]}</div><div class="ml">au 24</div><div class="mv${v!=null&&v<0?' neg':''}">${v==null?'—':eur(v)}</div></button>`;
+    h += `<button class="mt${cur?' cur':''}${past?' past':''}" data-a="om" data-m="${m}"><div class="mn">${MOIS[m]}</div><div class="mv${v!=null&&v<0?' neg':''}">${v==null?'—':eur(v)}</div></button>`;
   }
   return h + '</div>';
 }
