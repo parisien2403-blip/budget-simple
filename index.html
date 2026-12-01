@@ -96,6 +96,43 @@ html.dark .tabbar{background:rgba(22,22,22,.86)}
 .hero .row2 b{font-size:18px}
 .hero .set{font-size:16px;font-weight:600}
 .plus{width:36px;height:36px;border-radius:50%;background:var(--fill);color:var(--accent);font-size:26px;line-height:34px;text-align:center;font-weight:400}
+.lay{width:36px;height:36px;border-radius:50%;background:var(--fill);color:var(--accent);display:flex;align-items:center;justify-content:center;margin-left:auto}
+.lay svg{width:20px;height:20px}
+.side{display:none}
+html.desk .tabbar{display:none}
+html.desk .side{display:flex;flex-direction:column;position:fixed;left:0;top:0;bottom:0;width:248px;padding:22px 14px;background:var(--card);border-right:.5px solid var(--sep);z-index:10}
+html.desk .side .brand{display:flex;align-items:center;gap:12px;padding:0 8px 24px;font-size:22px;font-weight:700}
+html.desk .side .brand img{width:44px;height:44px;border-radius:11px}
+html.desk .side .nav-i{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;font-size:16px;font-weight:500;color:var(--label);text-align:left;width:100%;margin-bottom:2px}
+html.desk .side .nav-i svg{width:24px;height:24px;color:var(--sec)}
+html.desk .side .nav-i:hover{background:var(--fill)}
+html.desk .side .nav-i.on{background:var(--accent);color:#fff}
+html.desk .side .nav-i.on svg{color:#fff}
+html.desk .side .sp{flex:1}
+html.desk .wrap{max-width:none;margin:0 0 0 248px;padding:26px 40px 40px}
+html.desk .wrap .lay{display:none}
+html.desk .title{font-size:38px;margin-top:0}
+html.desk .mgrid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(320px,1fr);gap:30px;align-items:start;max-width:1280px}
+html.desk .narrow{max-width:760px}
+html.desk .year{grid-template-columns:repeat(4,1fr);gap:28px 30px;max-width:1280px}
+html.desk .mini .mn{font-size:19px}
+html.desk .mini .g{font-size:11px}
+html.desk .mini .g span{height:16px;line-height:16px}
+html.desk .day{height:84px;cursor:pointer}
+html.desk .day:hover .n{background:var(--fill)}
+html.desk .day.s .n,html.desk .day.s:hover .n{background:var(--label);color:var(--bg)}
+html.desk .day.t.s .n{background:var(--today);color:#fff}
+html.desk .day .n{font-size:20px}
+html.desk .day .db{font-size:11.5px;color:var(--sec);margin-top:2px;font-variant-numeric:tabular-nums}
+html.desk .day .db.neg{color:var(--red)}
+.day .db{display:none} html.desk .day .db{display:block}
+html.desk .hero{margin-bottom:22px}
+html.desk .yearhero{max-width:520px}
+html.desk .sheet{align-items:center}
+html.desk .sheet .p{height:auto;max-height:86vh;max-width:560px;border-radius:16px;animation:pop .2s ease-out}
+html.desk .sheet .grab{display:none}
+@keyframes pop{from{transform:scale(.96);opacity:0}}
+html.desk .row:not(.f):hover{background:rgba(120,120,128,.06)}
 .pill{display:inline-block;font-size:12px;font-weight:600;border-radius:6px;padding:2px 7px;margin-left:8px;vertical-align:2px;color:#fff}
 .pill.M{background:#DB2777}.pill.H{background:var(--orange)}.pill.F{background:var(--blue)}
 .badge{display:inline-block;font-size:12px;color:var(--orange);margin-left:6px}
@@ -163,6 +200,11 @@ function applyTheme(){
   const m = document.getElementById('tc'); if(m) m.content = dark ? '#000000' : '#F2F2F7';
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', ()=>applyTheme());
+// Format : 'desktop' (PC) ou 'mobile' (téléphone). Par défaut selon la largeur de l'écran.
+const isDesk = () => (D.layout || (innerWidth >= 900 ? 'desktop' : 'mobile')) === 'desktop';
+const LAY_ICO = d => d
+  ? '<svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.5 18.5h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'
+  : '<svg viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="12.5" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 20.5h8M12 16.5v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(D)); }catch(e){ toast('Erreur de sauvegarde'); } }
 
 /* ================= Outils ================= */
@@ -311,14 +353,21 @@ const T = new Date();
 let S = {view:'year', y:T.getFullYear(), m:T.getMonth(), sel:today(), tab:null, screen:'home', sheet:null, selMode:false, picked:[]};   // tab : null = onglets fermés
 
 function render(){
-  const sc = S.screen;
+  const sc = S.screen, desk = isDesk();
+  document.documentElement.classList.toggle('desk', desk);
   $('#app').innerHTML = sc==='home' ? (S.view==='year' ? yearView() : monthView())
-    : sc==='rev' ? screenTitle('Revenus', true) + listView()
+    : '<div class="narrow">' + (sc==='rev' ? screenTitle('Revenus', true) + listView()
     : sc==='chg' ? screenTitle('Charges', true) + listView()
     : sc==='mel' ? screenTitle('Mélanie') + melView()
-    : setView();
-  if(sc==='home'){ const tEl = document.querySelector('#app .title'); if(tEl) tEl.insertAdjacentHTML('afterend', balView()); }
+    : setView()) + '</div>';
+  if(sc==='home'){
+    const c2 = document.querySelector('#app .mcol2');
+    if(desk && c2) c2.insertAdjacentHTML('afterbegin', balView());
+    else { const tEl = document.querySelector('#app .title'); if(tEl) tEl.insertAdjacentHTML('afterend', S.view==='year' && desk ? '<div class="yearhero">'+balView()+'</div>' : balView()); }
+  }
+  const bar = document.querySelector('#app .bar'); if(bar && !desk) bar.insertAdjacentHTML('beforeend', `<button class="lay" data-a="layout" aria-label="Passer au format PC">${LAY_ICO(false)}</button>`);
   if(!document.querySelector('.tabbar')) document.body.insertAdjacentHTML('beforeend', tabBar()); else document.querySelector('.tabbar').outerHTML = tabBar();
+  if(!document.querySelector('.side')) document.body.insertAdjacentHTML('afterbegin', sideBar()); else document.querySelector('.side').outerHTML = sideBar();
   const ex = document.querySelector('.sheet');
   if(!S.sheet){ ex?.remove(); return; }
   const inner = S.sheet.kind==='bulk' ? bulkInner() : S.sheet.kind==='occ' ? occInner() : S.sheet.kind==='solde' ? soldeInner() : S.sheet.kind==='paid' ? paidInner() : S.sheet.kind==='adj' ? adjInner() : sheetInner();
@@ -349,19 +398,22 @@ function monthView(){
   const {y, m} = S, t = today(), occ = occMonth(y, m);
   const first = (new Date(y,m,1).getDay()+6)%7;
   let days = '';
+  const dbal = {};
+  if(isDesk() && D.solde){ const pv = new Date(y,m,0); let run = balanceAt(iso(pv.getFullYear(),pv.getMonth(),pv.getDate()));
+    for(let d=1; d<=dim(y,m); d++){ const s = iso(y,m,d); for(const o of occ) if(o.date===s && !o.skipped) run += o.it.type==='rev' ? o.amount : -o.amount; dbal[s] = r2(run); } }
   for(let i=0;i<first;i++) days += '<div class="day e"></div>';
   for(let d=1; d<=dim(y,m); d++){
     const s = iso(y,m,d), o = occ.filter(x=>x.date===s), wd = (first+d-1)%7;
     const dots = (o.some(x=>!x.skipped && x.it.type==='rev')?'<i class="g1"></i>':'') + (o.some(x=>!x.skipped && x.it.type==='chg')?'<i class="r1"></i>':'');
-    days += `<button class="day${s===t?' t':''}${s===S.sel?' s':''}${wd>4?' wk':''}" data-a="sd" data-d="${s}"><span class="n">${d}</span><span class="dots">${dots}</span></button>`;
+    days += `<button class="day${s===t?' t':''}${s===S.sel?' s':''}${wd>4?' wk':''}" data-a="sd" data-d="${s}"><span class="n">${d}</span><span class="dots">${dots}</span>${dbal[s]!=null?`<span class="db ${dbal[s]<0?'neg':''}">${eur(dbal[s]).replace(/,\d\d/,'')}</span>`:''}</button>`;
   }
   const rev = occ.filter(x=>!x.skipped && x.it.type==='rev').reduce((a,x)=>a+x.amount,0);
   const chg = occ.filter(x=>!x.skipped && x.it.type==='chg').reduce((a,x)=>a+x.amount,0);
   const selIn = S.sel.slice(0,7) === iso(y,m,1).slice(0,7);
   const dayOcc = selIn ? occ.filter(x=>x.date===S.sel) : [];
-  return `<div class="bar"><button class="link" data-a="back">${CHEV_L}<span>${y}</span></button></div>
+  return `<div class="mgrid"><div class="mcol1"><div class="bar"><button class="link" data-a="back">${CHEV_L}<span>${y}</span></button></div>
   <div class="title"><span>${MOIS[m]}</span><span class="chev"><button data-a="pm" aria-label="Mois précédent">${CHEV_L}</button><button data-a="nm" aria-label="Mois suivant">${CHEV_R}</button></span></div>
-  <div class="cal"><div class="wd">${JOURS.map(j=>`<div>${j}</div>`).join('')}</div><div class="days">${days}</div></div>
+  <div class="cal"><div class="wd">${JOURS.map(j=>`<div>${j}</div>`).join('')}</div><div class="days">${days}</div></div></div><div class="mcol2">
   ${selIn ? `<div class="shx"><div class="sh">${dLong(S.sel)}</div>${dayOcc.filter(o=>!o.skipped).length>1 ? `<button data-a="selmode">${S.selMode?'Terminé':'Sélectionner'}</button>` : ''}</div><div class="group">${dayOcc.length ? dayOcc.map(o=>occRow(o)).join('') : '<div class="empty">Rien ce jour-là.</div>'}${S.selMode
   ? `<button class="row addrow" data-a="pickall">${S.picked.length===dayOcc.filter(o=>!o.skipped).length?'Tout désélectionner':'Tout sélectionner'}</button><button class="row addrow" data-a="bulk" style="${S.picked.length?'':'opacity:.4'}"><b>Déplacer la sélection (${S.picked.length})</b></button>`
   : `<button class="row addrow" data-a="newday" data-t="chg">Ajouter une dépense ce jour</button><button class="row addrow" data-a="newday" data-t="rev">Ajouter un revenu ce jour</button>`}</div><div class="foot">Coche le rond quand l'opération est passée sur ton compte. Touche-la pour la déplacer ou l'annuler cette fois-ci.</div>` : ''}
@@ -370,7 +422,7 @@ function monthView(){
     <div class="row"><div class="l">Revenus</div><div class="v pos">+${eur(rev)}</div></div>
     <div class="row"><div class="l">Charges</div><div class="v neg">−${eur(chg)}</div></div>
     <div class="row"><div class="l"><b>Reste</b></div><div class="v ${rev-chg<0?'neg':''}"><b>${eur(rev-chg)}</b></div></div>
-  </div>
+  </div></div></div>
 `;
 }
 
@@ -384,6 +436,9 @@ const ICO = {
 function tabBar(){
   return `<nav class="tabbar"><div class="in">${[['home','Calendrier'],['rev','Revenus'],['chg','Charges'],['mel','Mélanie'],['set','Réglages']].map(([k,l])=>`<button class="${S.screen===k?'on':''}" data-a="go" data-s="${k}">${ICO[k]}<span>${l}</span></button>`).join('')}</div></nav>`;
 }
+function sideBar(){
+  return `<aside class="side"><div class="brand"><img src="icon-192.png" alt="">Budget</div>${[['home','Calendrier'],['rev','Revenus'],['chg','Charges'],['mel','Mélanie'],['set','Réglages']].map(([k,l])=>`<button class="nav-i${S.screen===k?' on':''}" data-a="go" data-s="${k}">${ICO[k]}<span>${l}</span></button>`).join('')}<div class="sp"></div><button class="nav-i" data-a="layout">${LAY_ICO(true)}<span>Format téléphone</span></button></aside>`;
+}
 function screenTitle(t, plus){ return `<div class="bar"></div><div class="title"><span>${t}</span>${plus?'<button class="plus" data-a="new" aria-label="Ajouter">+</button>':''}</div>`; }
 function setView(){
   return screenTitle('Réglages') + `
@@ -392,6 +447,8 @@ function setView(){
   <div class="sh">Mélanie</div>
   <div class="group"><div class="row f"><label for="pct">Part Famille</label><input id="pct" inputmode="decimal" value="${String(D.pct).replace('.',',')}"><span style="color:var(--sec)">%</span></div></div>
   <div class="foot">Charges : Mélanie = 100 % · 50/50 = la moitié · Famille = ce pourcentage. Revenus 50/50 : la moitié est déduite.</div>
+  <div class="sh">Format</div>
+  <div style="margin-bottom:22px">${segH('layset', [['mobile','Téléphone'],['desktop','PC']], isDesk()?'desktop':'mobile')}</div>
   <div class="sh">Apparence</div>
   <div style="margin-bottom:22px">${segH('theme', [['light','Clair'],['dark','Sombre'],['auto','Auto']], D.theme||'light')}</div>
   <div class="sh">Sauvegarde</div>
@@ -688,6 +745,8 @@ document.addEventListener('click', async e=>{
           localStorage.setItem(KEY, JSON.stringify(d)); D = load(); save(); S.sheet = null; S.tab = null; render(); toast('Données importées'); };
         r.readAsText(file); };
       f.click(); return; }
+    case 'layset': D.layout = b.dataset.v; save(); break;
+    case 'layout': D.layout = isDesk() ? 'mobile' : 'desktop'; save(); window.scrollTo(0,0); toast(isDesk() ? 'Format PC' : 'Format téléphone'); break;
     case 'theme': D.theme = b.dataset.v; save(); applyTheme(); break;
     case 'tick': { const k = b.dataset.k; if(D.done[k]) delete D.done[k]; else D.done[k] = true; save(); break; }
     case 'skip': D.moves[S.sheet.id+'|'+S.sheet.nom] = 'skip'; save(); S.sheet = null; toast('Annulée cette fois-ci'); break;
@@ -735,6 +794,7 @@ document.addEventListener('change', e=>{
 
 applyTheme();
 render();
+addEventListener('resize', ()=>{ if(!D.layout) render(); });
 if('serviceWorker' in navigator) window.addEventListener('load', ()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script>
 </body>
