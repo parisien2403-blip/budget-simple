@@ -77,6 +77,11 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .bal .k{font-size:13px;color:var(--sec)}
 .bal .v{font-size:24px;font-weight:700;letter-spacing:-.3px;font-variant-numeric:tabular-nums;margin-top:2px}
 .bal .set{padding:14px 16px;color:var(--blue)}
+.chk{flex:none;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--ter);display:flex;align-items:center;justify-content:center;color:#fff}
+.chk.on{background:var(--green);border-color:var(--green)}
+.chk svg{width:13px;height:13px}
+.rowb{flex:1;min-width:0;display:flex;align-items:center;gap:12px;text-align:left}
+.row.done .l>span.lb{color:var(--sec)}
 .pill{display:inline-block;font-size:12px;font-weight:600;border-radius:6px;padding:2px 7px;margin-left:8px;vertical-align:2px;color:#fff}
 .pill.M{background:#DB2777}.pill.H{background:var(--orange)}.pill.F{background:var(--blue)}
 .badge{display:inline-block;font-size:12px;color:var(--orange);margin-left:6px}
@@ -129,7 +134,8 @@ function load(){
   d.moves = d.moves || {};          // opérations déplacées : "id|date prévue" -> nouvelle date
   if(d.pct == null) d.pct = 26.803;
   d.paid = d.paid || {};
-  d.adj = d.adj || [];              // corrections manuelles de ce que Mélanie doit : {id, month:'AAAA-MM', label, amount(+/-)}
+  d.adj = d.adj || [];
+  d.done = d.done || {};            // opérations cochées comme passées : 'id|date prévue' -> true              // corrections manuelles de ce que Mélanie doit : {id, month:'AAAA-MM', label, amount(+/-)}
   if(!d.melStart){ const t = new Date(); d.melStart = t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-01'; } // remboursement auto à partir de ce mois            // ce que Mélanie a réellement payé : 'AAAA-MM' -> montant // part de Mélanie dans les charges Famille (%)
   d.items.forEach(it=>{ it.freq = it.freq || 'month'; it.who = it.who || 'G'; });
   return d;
@@ -302,10 +308,11 @@ function yearView(){
   return html + '</div>';
 }
 
-function occRow(o){
-  const rev = o.it.type==='rev';
-  const sub = [rev ? 'Revenu' : 'Charge', o.skipped ? 'annulée cette fois-ci' : '', o.moved ? 'déplacée (prévue le '+dShort(o.nom)+')' : ''].filter(Boolean).join(' · ');
-  return `<button class="row" data-a="occ" data-id="${o.it.id}" data-nom="${o.nom}" style="${o.skipped?'opacity:.5':''}"><div class="l">${esc(o.it.label)}${pill(o.it)}<div class="s">${sub}</div></div><div class="v ${rev?'pos':'neg'}" style="${o.skipped?'text-decoration:line-through':''}">${rev?'+':'−'}${eur(o.amount)}</div>${ROW_CH}</button>`;
+const CHECK = '<svg viewBox="0 0 14 14"><path d="M2.5 7.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function occRow(o, withDate){
+  const rev = o.it.type==='rev', k = o.it.id+'|'+o.nom, done = !!D.done[k];
+  const sub = [withDate ? dDay(o.date) : (rev ? 'Revenu' : 'Charge'), done ? 'passée' : '', o.skipped ? 'annulée cette fois-ci' : '', o.moved ? 'déplacée (prévue le '+dShort(o.nom)+')' : ''].filter(Boolean).join(' · ');
+  return `<div class="row${done?' done':''}" style="${o.skipped?'opacity:.5':''}">${o.skipped ? '<span style="width:24px;flex:none"></span>' : `<button class="chk${done?' on':''}" data-a="tick" data-k="${k}" aria-label="${done?'Décocher':'Cocher comme passée'}">${done?CHECK:''}</button>`}<button class="rowb" data-a="occ" data-id="${o.it.id}" data-nom="${o.nom}"><div class="l"><span class="lb">${esc(o.it.label)}</span>${pill(o.it)}<div class="s">${sub}</div></div><div class="v ${rev?'pos':'neg'}" style="${o.skipped?'text-decoration:line-through':''}${done?';opacity:.6':''}">${rev?'+':'−'}${eur(o.amount)}</div>${ROW_CH}</button></div>`;
 }
 
 function monthView(){
@@ -325,13 +332,14 @@ function monthView(){
   return `<div class="bar"><button class="link" data-a="back">${CHEV_L}<span>${y}</span></button></div>
   <div class="title"><span>${MOIS[m]}</span><span class="chev"><button data-a="pm" aria-label="Mois précédent">${CHEV_L}</button><button data-a="nm" aria-label="Mois suivant">${CHEV_R}</button></span></div>
   <div class="cal"><div class="wd">${JOURS.map(j=>`<div>${j}</div>`).join('')}</div><div class="days">${days}</div></div>
-  ${selIn ? `<div class="sh">${dLong(S.sel)}</div><div class="group">${dayOcc.length ? dayOcc.map(occRow).join('') : '<div class="empty">Rien ce jour-là.</div>'}</div><div class="foot">Touche une opération pour la déplacer ou l'annuler cette fois-ci.</div>` : ''}
+  ${selIn ? `<div class="sh">${dLong(S.sel)}</div><div class="group">${dayOcc.length ? dayOcc.map(occRow).join('') : '<div class="empty">Rien ce jour-là.</div>'}</div><div class="foot">Coche le rond quand l'opération est passée sur ton compte. Touche-la pour la déplacer ou l'annuler cette fois-ci.</div>` : ''}
   <div class="sh">${MOIS[m]} ${y}</div>
   <div class="group sum">
     <div class="row"><div class="l">Revenus</div><div class="v pos">+${eur(rev)}</div></div>
     <div class="row"><div class="l">Charges</div><div class="v neg">−${eur(chg)}</div></div>
     <div class="row"><div class="l"><b>Reste</b></div><div class="v ${rev-chg<0?'neg':''}"><b>${eur(rev-chg)}</b></div></div>
-  </div>`;
+  </div>
+  ${occ.length ? `<div class="sh">Toutes les opérations · ${occ.filter(o=>!o.skipped && D.done[o.it.id+'|'+o.nom]).length}/${occ.filter(o=>!o.skipped).length} passées</div><div class="group">${occ.map(o=>occRow(o,true)).join('')}</div>` : ''}`;
 }
 
 function tabsView(){
@@ -515,6 +523,7 @@ document.addEventListener('click', async e=>{
       if(!v){ toast('Choisis une date'); return; }
       if(v === S.sheet.nom) delete D.moves[key]; else D.moves[key] = v;
       const back = v === S.sheet.nom; save(); S.sheet = null; if(v.slice(0,7)===iso(S.y,S.m,1).slice(0,7)) S.sel = v; toast(back ? 'Remise à sa date prévue' : 'Déplacée au '+dShort(v)); break; }
+    case 'tick': { const k = b.dataset.k; if(D.done[k]) delete D.done[k]; else D.done[k] = true; save(); break; }
     case 'skip': D.moves[S.sheet.id+'|'+S.sheet.nom] = 'skip'; save(); S.sheet = null; toast('Annulée cette fois-ci'); break;
     case 'unskip': delete D.moves[S.sheet.id+'|'+S.sheet.nom]; save(); S.sheet = null; toast('Opération rétablie'); break;
     case 'paid': { const mm = melanieMonth(S.y, S.m); S.sheet = {kind:'paid', exists: mm.paid!=null, amount: String(mm.paid!=null ? mm.paid : Math.max(mm.due,0)).replace('.',',')}; break; }
