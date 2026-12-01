@@ -71,6 +71,8 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .pos{color:var(--green)}.neg{color:var(--red)}
 .empty{padding:14px 16px;color:var(--sec);font-size:15px}
 .sum .row .v{font-weight:600}
+.pill{display:inline-block;font-size:12px;font-weight:600;border-radius:6px;padding:2px 7px;margin-left:8px;vertical-align:2px;color:#fff}
+.pill.M{background:#DB2777}.pill.H{background:var(--orange)}.pill.F{background:var(--blue)}
 .badge{display:inline-block;font-size:12px;color:var(--orange);margin-left:6px}
 
 /* Contrôle segmenté */
@@ -147,6 +149,7 @@ const dShort = s => { const [y,m,d]=s.split('-').map(Number); return d+' '+ABR[m
 const dDay = s => { const [y,m,d]=s.split('-').map(Number); return JSEM[wdOf(s)]+' '+d+' '+ABR[m-1]; };
 const pctTxt = () => String(D.pct).replace('.',',')+' %';
 const WHO = {G:'Moi', M:'Mélanie', H:'50/50', F:'Famille'};
+const pill = it => it.type==='chg' && it.who && it.who!=='G' ? `<span class="pill ${it.who}">${WHO[it.who]}</span>` : '';
 const share = it => it.type!=='chg' ? 0 : it.who==='M' ? 1 : it.who==='H' ? .5 : it.who==='F' ? D.pct/100 : 0;
 const CHEV_L = '<svg viewBox="0 0 12 20"><path d="M10 2L2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const CHEV_R = '<svg viewBox="0 0 12 20"><path d="M2 2l8 8-8 8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -226,8 +229,8 @@ function yearView(){
 
 function occRow(o){
   const rev = o.it.type==='rev';
-  const sub = [rev ? 'Revenu' : 'Charge'+(o.it.who && o.it.who!=='G' ? ' · '+WHO[o.it.who] : ''), o.moved ? 'déplacée (prévue le '+dShort(o.nom)+')' : ''].filter(Boolean).join(' · ');
-  return `<button class="row" data-a="occ" data-id="${o.it.id}" data-nom="${o.nom}"><div class="l">${esc(o.it.label)}<div class="s">${sub}</div></div><div class="v ${rev?'pos':'neg'}">${rev?'+':'−'}${eur(o.amount)}</div>${ROW_CH}</button>`;
+  const sub = [rev ? 'Revenu' : 'Charge', o.moved ? 'déplacée (prévue le '+dShort(o.nom)+')' : ''].filter(Boolean).join(' · ');
+  return `<button class="row" data-a="occ" data-id="${o.it.id}" data-nom="${o.nom}"><div class="l">${esc(o.it.label)}${pill(o.it)}<div class="s">${sub}</div></div><div class="v ${rev?'pos':'neg'}">${rev?'+':'−'}${eur(o.amount)}</div>${ROW_CH}</button>`;
 }
 
 function monthView(){
@@ -266,9 +269,9 @@ function listView(){
   const items = D.items.filter(i=>i.type===type).sort((a,b)=>(a.freq===b.freq?0:a.freq==='month'?-1:1) || (a.day||0)-(b.day||0) || a.label.localeCompare(b.label));
   const rows = items.map(it=>{
     const cur = amountAt(it, t), ended = it.end && it.end < t, future = it.start > t;
-    const sub = [freqTxt(it), type==='chg' && it.who!=='G' ? WHO[it.who] : '', it.freq!=='once' && future ? 'dès le '+dShort(it.start) : '', it.freq!=='once' && it.end ? (ended ? 'terminé' : 'jusqu\'au '+dShort(it.end)) : '', it.paliers.length>1 ? it.paliers.length+' paliers' : ''].filter(Boolean).join(' · ');
+    const sub = [freqTxt(it), it.freq!=='once' && future ? 'dès le '+dShort(it.start) : '', it.freq!=='once' && it.end ? (ended ? 'terminé' : 'jusqu\'au '+dShort(it.end)) : '', it.paliers.length>1 ? it.paliers.length+' paliers' : ''].filter(Boolean).join(' · ');
     const shown = cur==null ? it.paliers[0].amount : cur;
-    return `<button class="row" data-a="ed" data-id="${it.id}"><div class="l">${esc(it.label)}<div class="s">${sub}</div></div><div class="v ${ended?'':type==='rev'?'pos':'neg'}" style="${ended?'color:var(--sec)':''}">${eur(shown)}</div>${ROW_CH}</button>`;
+    return `<button class="row" data-a="ed" data-id="${it.id}"><div class="l">${esc(it.label)}${pill(it)}<div class="s">${sub}</div></div><div class="v ${ended?'':type==='rev'?'pos':'neg'}" style="${ended?'color:var(--sec)':''}">${eur(shown)}</div>${ROW_CH}</button>`;
   }).join('');
   return `<div class="group">${rows || `<div class="empty">Aucun ${type==='rev'?'revenu':'charge'} pour l'instant.</div>`}
     <button class="row addrow" data-a="new">${type==='rev'?'Ajouter un revenu':'Ajouter une charge'}</button></div>`;
@@ -279,7 +282,7 @@ function melView(){
   const rate = it => it.who==='M' ? '100 %' : it.who==='H' ? '50 %' : pctTxt();
   return `<div class="group"><div class="row"><button class="link" data-a="pm" aria-label="Mois précédent">${CHEV_L}</button><div class="l" style="text-align:center;font-weight:600">${MOIS[m]} ${y}</div><button class="link" data-a="nm" aria-label="Mois suivant">${CHEV_R}</button></div></div>
   <div class="group sum"><div class="row"><div class="l"><b>Mélanie te doit</b><div class="s">${L.length} charge${L.length>1?'s':''} partagée${L.length>1?'s':''}</div></div><div class="v" style="color:#DB2777;font-size:22px"><b>${eur(total)}</b></div></div></div>
-  ${L.length ? `<div class="group">${L.map(o=>`<div class="row"><div class="l">${esc(o.it.label)}<div class="s">${dDay(o.date)} · ${WHO[o.it.who]} · ${rate(o.it)} de ${eur(o.amount)}</div></div><div class="v">${eur(o.part)}</div></div>`).join('')}</div>
+  ${L.length ? `<div class="group">${L.map(o=>`<div class="row"><div class="l">${esc(o.it.label)}${pill(o.it)}<div class="s">${dDay(o.date)} · ${rate(o.it)} de ${eur(o.amount)}</div></div><div class="v">${eur(o.part)}</div></div>`).join('')}</div>
     <div class="group"><button class="row addrow" data-a="sharemel" style="justify-content:center">Envoyer le récapitulatif à Mélanie</button></div>` : '<div class="foot" style="margin-top:0">Aucune charge Mélanie, 50/50 ou Famille ce mois-ci.</div>'}
   <div class="sh">Réglage</div>
   <div class="group"><div class="row f"><label for="pct">Part Famille</label><input id="pct" inputmode="decimal" value="${String(D.pct).replace('.',',')}"><span style="color:var(--sec)">%</span></div></div>
