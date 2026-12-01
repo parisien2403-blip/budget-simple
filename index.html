@@ -3,8 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F2F2F7" id="tc">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.json">
@@ -17,10 +16,8 @@
   --sep:rgba(60,60,67,.18); --fill:rgba(118,118,128,.12); --blue:#007AFF; --green:#34C759; --red:#FF3B30; --orange:#FF9500;
   --today:#FF3B30; --sheet:#F2F2F7;
 }
-@media (prefers-color-scheme: dark){
-  :root{ --bg:#000; --card:#1C1C1E; --label:#fff; --sec:rgba(235,235,245,.6); --ter:rgba(235,235,245,.3);
+html.dark{ --bg:#000; --card:#1C1C1E; --label:#fff; --sec:rgba(235,235,245,.6); --ter:rgba(235,235,245,.3);
     --sep:rgba(84,84,88,.6); --fill:rgba(118,118,128,.24); --blue:#0A84FF; --green:#30D158; --red:#FF453A; --orange:#FF9F0A; --today:#FF453A; --sheet:#1C1C1E; }
-}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--label);font:17px/1.3 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
@@ -93,14 +90,14 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .seg{display:flex;background:var(--fill);border-radius:9px;padding:2px;margin:0 0 14px}
 .seg button{flex:1;height:32px;border-radius:7px;font-size:13px;font-weight:600;color:var(--label)}
 .seg button.on{background:var(--card);box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04)}
-@media (prefers-color-scheme: dark){ .seg button.on{background:#636366} }
+html.dark .seg button.on{background:#636366}
 .addrow{color:var(--blue)}
 
 /* Feuille modale */
 .sheet{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center}
 .sheet .bg{position:absolute;inset:0;background:rgba(0,0,0,.35);animation:fade .2s}
 .sheet .p{position:relative;width:100%;max-width:640px;height:94vh;background:var(--sheet);border-radius:12px 12px 0 0;overflow:auto;padding:0 16px calc(30px + env(safe-area-inset-bottom));animation:up .28s cubic-bezier(.2,.8,.2,1)}
-@media (prefers-color-scheme: light){ .sheet .p{background:#F2F2F7} }
+html:not(.dark) .sheet .p{background:#F2F2F7}
 @keyframes up{from{transform:translateY(100%)}to{transform:none}}
 @keyframes fade{from{opacity:0}}
 .grab{width:36px;height:5px;border-radius:3px;background:var(--ter);margin:6px auto 0}
@@ -144,6 +141,14 @@ function load(){
   d.items.forEach(it=>{ it.freq = it.freq || 'month'; it.who = it.who || 'G'; });
   return d;
 }
+// Apparence : 'light' (par défaut), 'dark' ou 'auto' (suit le téléphone)
+function applyTheme(){
+  const t = D.theme || 'light';
+  const dark = t==='dark' || (t==='auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.classList.toggle('dark', dark);
+  const m = document.getElementById('tc'); if(m) m.content = dark ? '#000000' : '#F2F2F7';
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', ()=>applyTheme());
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(D)); }catch(e){ toast('Erreur de sauvegarde'); } }
 
 /* ================= Outils ================= */
@@ -352,7 +357,9 @@ function monthView(){
 function tabsView(){
   const seg = `<div class="seg">${[['rev','Revenus'],['chg','Charges'],['mel','Mélanie']].map(([k,l])=>`<button class="${S.tab===k?'on':''}" data-a="tab" data-t="${k}">${l}</button>`).join('')}</div>`;
   return seg + (!S.tab ? '' : S.tab==='mel' ? melView() : listView()) + `
-  <div class="sh" style="margin-top:8px">Sauvegarde</div>
+  <div class="sh" style="margin-top:8px">Apparence</div>
+  <div style="margin-bottom:22px">${segH('theme', [['light','Clair'],['dark','Sombre'],['auto','Auto']], D.theme||'light')}</div>
+  <div class="sh">Sauvegarde</div>
   <div class="group">
     <button class="row addrow" data-a="export">Exporter mes données (fichier .json)</button>
     <button class="row addrow" data-a="import">Importer un fichier .json</button>
@@ -572,6 +579,7 @@ document.addEventListener('click', async e=>{
           localStorage.setItem(KEY, JSON.stringify(d)); D = load(); save(); S.sheet = null; S.tab = null; render(); toast('Données importées'); };
         r.readAsText(file); };
       f.click(); return; }
+    case 'theme': D.theme = b.dataset.v; save(); applyTheme(); break;
     case 'tick': { const k = b.dataset.k; if(D.done[k]) delete D.done[k]; else D.done[k] = true; save(); break; }
     case 'skip': D.moves[S.sheet.id+'|'+S.sheet.nom] = 'skip'; save(); S.sheet = null; toast('Annulée cette fois-ci'); break;
     case 'unskip': delete D.moves[S.sheet.id+'|'+S.sheet.nom]; save(); S.sheet = null; toast('Opération rétablie'); break;
@@ -615,6 +623,7 @@ document.addEventListener('change', e=>{
   if(e.target.id==='pct'){ const v = num(e.target.value); if(v>=0 && v<=100){ D.pct = v; save(); render(); toast('Part Famille : '+pctTxt()); } else { toast('Pourcentage entre 0 et 100'); render(); } }
 });
 
+applyTheme();
 render();
 if('serviceWorker' in navigator) window.addEventListener('load', ()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script>
