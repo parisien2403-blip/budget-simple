@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0A5CA8">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Budget simple</title>
+<style>
+:root{--bg:#F2F2F7;--card:#fff;--ink:#111827;--mut:#6B7280;--line:#E5E7EB;--blue:#0A5CA8;--pink:#DB2777;--pos:#059669;--neg:#DC2626}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}
+.top{background:var(--blue);color:#fff;padding:calc(env(safe-area-inset-top) + 12px) 16px 18px}
+.nav{display:flex;align-items:center;justify-content:space-between}
+.nav button{background:rgba(255,255,255,.15);border:0;color:#fff;width:44px;height:44px;border-radius:12px;font-size:24px}
+.nav .m{font-size:20px;font-weight:800}
+.bal{display:flex;justify-content:space-between;align-items:flex-end;margin-top:16px;gap:10px}
+.bal .k{font-size:13px;opacity:.85}
+.bal .v{font-size:32px;font-weight:800;letter-spacing:-.5px}
+.bal .v2{font-size:20px;font-weight:800;color:#FCD34D}
+main{padding:14px 12px calc(24px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto}
+.card{background:var(--card);border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.owe{border-left:5px solid var(--pink)}
+.owe .k{font-size:15px;color:var(--mut);font-weight:600}
+.owe .v{font-size:34px;font-weight:800;color:var(--pink);margin:2px 0}
+.owe .s{font-size:13px;color:var(--mut)}
+.row2{display:flex;gap:8px;margin-top:12px}
+.btn{flex:1;border:0;border-radius:12px;padding:12px 10px;font-weight:700;background:#EEF2F7}
+.btn.p{background:var(--pink);color:#fff}
+.btn.b{background:var(--blue);color:#fff}
+.wd{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:12px;font-weight:700;color:var(--mut);padding:0 0 6px}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.d{background:var(--card);border:0;border-radius:10px;min-height:58px;padding:4px 1px;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative}
+.d.e{background:transparent}
+.d.t{outline:2px solid var(--blue)}
+.d .n{font-size:13px;color:var(--mut)}
+.d .b{font-size:11.5px;font-weight:700}
+.d .dots{position:absolute;top:4px;right:4px;display:flex;gap:2px}
+.d .dots i{width:6px;height:6px;border-radius:50%}
+.pos{color:var(--pos)}.neg{color:var(--neg)}
+.i{background:var(--pos)}.o{background:var(--neg)}.r{background:var(--pink)}
+h3{margin:0 0 10px;font-size:15px;color:var(--mut);text-transform:uppercase;letter-spacing:.5px}
+.sheet{position:fixed;inset:0;z-index:10;display:flex;align-items:flex-end;justify-content:center}
+.sheet .bg{position:absolute;inset:0;background:rgba(0,0,0,.4)}
+.sheet .p{position:relative;background:var(--bg);width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 16px calc(20px + env(safe-area-inset-bottom))}
+.sheet .h{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px}
+.sheet .h b{font-size:20px}
+.x{border:0;background:#E5E7EB;width:38px;height:38px;border-radius:50%;font-size:18px}
+.line{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.line:last-child{border-bottom:0}
+.line .l{flex:1;min-width:0}
+.line .l small{display:block;color:var(--mut);font-size:12.5px}
+.line .a{font-weight:700;white-space:nowrap}
+.tag{font-size:11px;border-radius:6px;padding:1px 6px;background:#EEF2FF;color:#4338CA;margin-left:4px}
+.del{border:0;background:#FEE2E2;color:#B91C1C;border-radius:9px;width:34px;height:34px}
+.calc{width:100%;border:0;background:transparent;padding:0}
+.tbl{width:100%;border-collapse:collapse;font-size:15px}
+.tbl td{padding:8px 2px;border-bottom:1px solid var(--line)}
+.tbl td:last-child{text-align:right;font-weight:700;white-space:nowrap}
+.tbl tr.t td{border-bottom:0;font-size:17px;font-weight:800;color:var(--pink)}
+label{display:block;font-size:13px;font-weight:700;color:var(--mut);margin:12px 0 5px}
+input{width:100%;padding:12px;border:1px solid #D1D5DB;border-radius:12px;font:inherit;font-size:17px;background:#fff;color:var(--ink)}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1 1 auto;border:1px solid #D1D5DB;background:#fff;border-radius:12px;padding:10px 8px;font-weight:700;font-size:14px}
+.seg button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.seg.pk button.on{background:var(--pink);border-color:var(--pink)}
+.res{margin-top:12px;border-left:4px solid var(--pink);background:#fff;padding:10px 12px;border-radius:8px}
+.res .v{font-size:26px;font-weight:800;color:var(--pink)}
+.mut{color:var(--mut);font-size:13px}
+.toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:10px;z-index:30;font-size:14px}
+.lock{max-width:320px;margin:80px auto;text-align:center}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+'use strict';
+/* Budget simple — lit et écrit les MÊMES données que Bouk's Budget (même adresse, même stockage).
+   Le calcul (soldes, ce que Mélanie doit) est repris tel quel de Bouk's Budget. */
+let DATA = null, settings = {}, recurring = [], overrides = [], transactions = [];
+function load(){
+  try{ const raw = localStorage.getItem('budget24-data'); DATA = raw ? JSON.parse(raw) : null; }catch(e){ DATA = null; }
+  if(DATA){ settings = DATA.settings || {}; recurring = DATA.recurring || []; overrides = DATA.overrides || []; transactions = DATA.transactions || []; }
+}
+// Relit les données juste avant d'écrire, pour ne jamais écraser ce que Bouk's Budget a enregistré
+function saveTx(mutate){
+  load(); if(!DATA) return false;
+  mutate(transactions);
+  DATA.transactions = transactions;
+  try{ localStorage.setItem('budget24-data', JSON.stringify(DATA)); return true; }catch(e){ toast('Erreur de sauvegarde'); return false; }
+}
+
+/* ===== Repris de Bouk's Budget ===== */
+const MONTHS_FULL=['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
+const MONTHS_ABBR=['Jan','Fév','Mar','Avr','Mai','Jun','Jul','Aoû','Sep','Oct','Nov','Déc'];
+const WEEKDAYS=['Lu','Ma','Me','Je','Ve','Sa','Di'];
+
+function todayISO(){ const d=new Date(); return fmtISO(d.getFullYear(),d.getMonth(),d.getDate()); }
+function pad(n){ return String(n).padStart(2,'0'); }
+function fmtISO(y,m,d){ return y+'-'+pad(m+1)+'-'+pad(d); }
+
+function uid(){ return 'id-'+Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
+function fmtMoney(v, decimals){
+  if(v===null||v===undefined||isNaN(v)) v=0;
+  return new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',minimumFractionDigits:decimals?2:0,maximumFractionDigits:decimals?2:0}).format(v);
+}
+
+function clampDay(y,m,day){ const last=new Date(y,m+1,0).getDate(); return Math.min(day,last); }
+function escapeHtml(s){ const d=document.createElement('div'); d.textContent=s||''; return d.innerHTML; }
+function formatDateFr(iso){ const [y,m,d]=iso.split('-'); return d+' '+MONTHS_ABBR[parseInt(m,10)-1]; }
+function formatDateFull(iso){ const [y,m,d]=iso.split('-').map(Number); return d+' '+MONTHS_FULL[m-1]+' '+y; }
+function getOverrideFor(recurringId, defaultDate){
+  return overrides.find(o=>o.recurringId===recurringId && o.defaultDate===defaultDate) || null;
+}
+function getPalierMontant(r, occDate){
+  if(!r.paliers || r.paliers.length===0) return Number(r.montant);
+  let applicable = null;
+  r.paliers.forEach(p=>{
+    const pd = new Date(p.dateDebut+'T00:00:00');
+    if(pd <= occDate && (!applicable || pd > new Date(applicable.dateDebut+'T00:00:00'))) applicable = p;
+  });
+  return applicable ? Number(applicable.montant) : Number(r.montant);
+}
+function pushOccurrence(out, r, defaultDateStr){
+  const ov = getOverrideFor(r.id, defaultDateStr);
+  if(ov && ov.deleted) return;
+  const occDate = new Date(defaultDateStr+'T00:00:00');
+  const baseAmount = (r.creancier && r.paliers && r.paliers.length) ? getPalierMontant(r, occDate) : Number(r.montant);
+  out.push({
+    date: ov && ov.date ? ov.date : defaultDateStr,
+    amount: ov && ov.montant!=null ? Number(ov.montant) : baseAmount,
+    type: r.type,
+    recurringId: r.id,
+    libelle: r.libelle,
+    defaultDate: defaultDateStr,
+    overridden: !!ov
+  });
+}
+function getRecurringOccurrences(maxYear){
+  const out = [];
+  recurring.forEach(r=>{
+    const freq = r.frequence || 'monthly';
+    const start = new Date(r.dateDebut+'T00:00:00');
+    const end = r.dateFin ? new Date(r.dateFin+'T00:00:00') : null;
+    const limit = new Date(maxYear+1,0,1);
+    let guard=0;
+
+    if(freq==='weekly' || freq==='biweekly'){
+      const stepDays = freq==='weekly' ? 7 : 14;
+      const targetDow = Number(r.jour); // 0=Lundi ... 6=Dimanche
+      let cur = new Date(start);
+      while(((cur.getDay()+6)%7) !== targetDow){ cur.setDate(cur.getDate()+1); guard++; if(guard>14) break; }
+      guard=0;
+      while(cur < limit){
+        guard++; if(guard>6000) break;
+        if(end && cur > end) break;
+        pushOccurrence(out, r, fmtISO(cur.getFullYear(),cur.getMonth(),cur.getDate()));
+        cur.setDate(cur.getDate()+stepDays);
+      }
+    } else {
+      const monthStep = freq==='quarterly' ? 3 : (freq==='yearly' ? 12 : 1);
+      let y = start.getFullYear(), m = start.getMonth();
+      while(true){
+        guard++; if(guard>3000) break;
+        const day = clampDay(y,m,r.jour);
+        const occDate = new Date(y,m,day);
+        if(occDate >= limit) break;
+        if(end && occDate > end) break;
+        if(occDate >= start){
+          pushOccurrence(out, r, fmtISO(y,m,day));
+        }
+        m += monthStep; while(m>11){ m-=12; y++; }
+      }
+    }
+  });
+  return out;
+}
+function getAllEvents(maxYear){
+  const txEvents = transactions.map(t=>({date:t.date, amount: t.type==='income'? Number(t.montant) : -Number(t.montant)}));
+  const recEvents = getRecurringOccurrences(maxYear).map(o=>({date:o.date, amount: o.type==='income'? o.amount : -o.amount}));
+  const rembEv = rembEvents(maxYear).map(e=>({date:e.date, amount:e.amount}));
+  return txEvents.concat(recEvents, rembEv);
+}
+function computeBalanceAt(uptoISO){
+  const upToDate = new Date(uptoISO+'T00:00:00');
+  const refDate = new Date(settings.dateReference+'T00:00:00');
+  const maxYear = Math.max(upToDate.getFullYear(), refDate.getFullYear());
+  const events = getAllEvents(maxYear);
+  let sum=0;
+  if(upToDate >= refDate){
+    events.forEach(e=>{ const ed=new Date(e.date+'T00:00:00'); if(ed>refDate && ed<=upToDate) sum+=e.amount; });
+    return Number(settings.soldeInitial) + sum;
+  } else {
+    events.forEach(e=>{ const ed=new Date(e.date+'T00:00:00'); if(ed>upToDate && ed<=refDate) sum+=e.amount; });
+    return Number(settings.soldeInitial) - sum;
+  }
+}
+
+/* =================== PARTAGE AVEC LE CONJOINT =================== */
+// partage : revenus G (moi) | M (conjoint) | A (aide 50/50) ; dépenses F (famille) | G | M | V (virement au conjoint)
+function nomConj(){ return settings.nomConjoint || 'Mélanie'; }
+function partageOf(x){ return x.partage || (x.type==='income' ? 'G' : 'F'); }
+function partageOptions(type){ return type==='income' ? [['G','Moi'],['M',nomConj()],['A','Aide 50/50'],['V','Virement de '+nomConj()]] : [['F','Famille'],['H','50 / 50'],['G','Moi'],['M',nomConj()],['V','Virement à '+nomConj()]]; }
+function partageSelect(type, val, attrs){ return '<select '+attrs+'>'+partageOptions(type).map(([v,l])=>'<option value="'+v+'" '+(v===val?'selected':'')+'>'+escapeHtml(l)+'</option>').join('')+'</select>'; }
+function partagePeriod(year, month){ // virement le 25 du mois, pour la période du 25 au 24 du mois suivant
+  const e = new Date(year, month+1, 24);
+  return [fmtISO(year, month, 25), fmtISO(e.getFullYear(), e.getMonth(), 24)];
+}
+function salConj(){ const x = settings.salConj || {}; return {jour: x.jour || '', paliers: Array.isArray(x.paliers) ? x.paliers : []}; }
+function salConjAt(iso){ let a = 0, best = ''; salConj().paliers.forEach(p=>{ if(p.dateDebut && p.dateDebut<=iso && p.dateDebut>=best){ best = p.dateDebut; a = Number(p.montant)||0; } }); return a; }
+/* Remboursement prévu de l'épouse, ajouté en entrée d'argent le 1er de chaque mois */
+let _rembCache = null;
+function rembStart(){ return settings.rembDebut === undefined ? '2026-12-01' : (settings.rembDebut || null); }
+function rembEvents(maxYear){
+  const st = rembStart(); if(!st) return [];
+  if(_rembCache && _rembCache.maxYear>=maxYear) return _rembCache.list;
+  const list = [];
+  let py = +st.slice(0,4), pm = +st.slice(5,7)-2; if(pm<0){ pm+=12; py--; }   // période qui se règle le 1er du mois de début
+  while(py<=maxYear && list.length<600){
+    const c = computePartage(py, pm);
+    const moved = (settings.rembDates||{})[c.payDate];
+    if(c.payDate>=st && c.resteDoit>0.005) list.push({date: moved || c.payDate, key:c.payDate, moved:!!moved, amount:c.resteDoit, ps:c.ps, pe:c.pe});
+    pm++; if(pm>11){ pm=0; py++; }
+  }
+  _rembCache = {maxYear, list}; return list;
+}
+function payLabel(c){ const mv = (settings.rembDates||{})[c.payDate]; if(mv) return formatDateFr(mv); return '1er '+MONTHS_ABBR[parseInt(c.payDate.slice(5,7),10)-1]; }
+function partPctFixe(){ const v = Number(settings.partPct); return v>0 && v<100 ? v/100 : null; }
+function computePartage(year, month){
+  const [ps, pe] = partagePeriod(year, month);
+  const lines = [];
+  getRecurringOccurrences(year+1).forEach(o=>{
+    if(o.defaultDate<ps || o.defaultDate>pe) return; // une échéance décalée reste sur son mois d'origine
+    const r = recurring.find(x=>x.id===o.recurringId); if(!r) return;
+    lines.push({src:'rec', id:r.id, type:o.type, libelle:o.libelle, date:o.date, defaultDate:o.defaultDate, amount:Number(o.amount)||0, p:partageOf(r), set:!!r.partage, fin:r.dateFin||null});
+  });
+  transactions.forEach(t=>{
+    if(t.date<ps || t.date>pe) return;
+    lines.push({src:'tx', id:t.id, type:t.type, libelle:t.description||(t.type==='income'?'Revenu':'Dépense'), date:t.date, amount:Number(t.montant)||0, p:partageOf(t), set:!!t.partage});
+  });
+  lines.sort((a,b)=>a.date.localeCompare(b.date));
+  const c = {ps, pe, lines, RG:0, RM:0, A:0, CG:0, CM:0, CF:0, CH:0, V:0, Vin:0};
+  lines.forEach(l=>{
+    const a = l.amount;
+    if(l.type==='income'){ if(l.p==='M') c.RM+=a; else if(l.p==='A') c.A+=a; else if(l.p==='V') c.Vin+=a; else c.RG+=a; }
+    else { if(l.p==='G') c.CG+=a; else if(l.p==='M') c.CM+=a; else if(l.p==='V') c.V+=a; else if(l.p==='H') c.CH+=a; else c.CF+=a; }
+  });
+  c.SM = salConjAt(ps);                              // son salaire, versé sur son propre compte
+  const tot = c.RG + c.RM + c.SM + c.A;
+  c.pM = partPctFixe() ?? (tot>0 ? (c.RM + c.SM + c.A/2) / tot : 0.5);   // % fixe choisi, sinon prorata revenus + aides
+  c.du = c.RM + c.A/2 - c.CM - c.pM*c.CF;           // ce qui revient au conjoint
+  c.reste = Math.round((c.du - c.V)*100)/100;
+  c.nonAttr = lines.filter(l=>!l.set).length;
+  // Son salaire arrive sur son compte : elle me rembourse le 1er du mois sa part de la période.
+  // doit = sa part famille + ses charges perso payées sur mon compte − sa moitié des aides
+  //        − ses revenus éventuellement arrivés sur mon compte + mes virements vers elle
+  c.doit = c.pM*c.CF + c.CH/2 + c.CM - c.A/2 - c.RM + c.V;     // dépenses 50/50 : elle en doit la moitié
+  c.resteVivreM = c.SM + c.RM + c.A/2 - c.CM - c.pM*c.CF - c.CH/2;
+  c.resteDoit = Math.round((c.doit - c.Vin)*100)/100;
+  const pd = new Date(year, month+1, 1);
+  c.payDate = fmtISO(pd.getFullYear(), pd.getMonth(), 1);
+  return c;
+}
+
+
+/* ===== Interface ===== */
+const $ = s => document.querySelector(s);
+const app = $('#app');
+let vy, vm, sheet = null, unlocked = false, pinTry = '';
+let form = {type:'expense', p:'F', amount:'', label:''};
+let calc = {amount:'', payer:'G'};
+{ const t = new Date(); vy = t.getFullYear(); vm = t.getMonth(); }
+const PLAB = {F:'Famille', H:'50/50', G:'Moi', V:'Virement', A:'Aide 50/50'};
+const pLab = (type,p) => type==='income' ? ({G:'Moi', M:nomConj(), A:'Aide 50/50', V:'De '+nomConj()}[p]||'') : (p==='M' ? nomConj() : PLAB[p]||'');
+const short = v => { const a = Math.round(v); return (a<0?'-':'') + new Intl.NumberFormat('fr-FR').format(Math.abs(a)); };
+function toast(m){ const e=document.createElement('div'); e.className='toast'; e.textContent=m; document.body.appendChild(e); setTimeout(()=>e.remove(), 2000); }
+
+function oweFor(y, m){ // ce que Mélanie paye dans le mois affiché (le 1er) = période du 25 du mois d'avant au 24
+  let py = y, pm = m-1; if(pm<0){ pm = 11; py--; }
+  const c = computePartage(py, pm);
+  const st = rembStart();
+  c.active = !!st && c.payDate >= st;
+  return c;
+}
+function dayItems(iso){
+  const y = +iso.slice(0,4);
+  const rec = getRecurringOccurrences(y).filter(o=>o.date===iso).map(o=>{ const r = recurring.find(x=>x.id===o.recurringId)||{}; return {kind:'rec', libelle:o.libelle, amount:o.amount, type:o.type, p:partageOf(r)}; });
+  const rb = rembEvents(y+1).filter(e=>e.date===iso).map(e=>({kind:'remb', libelle:'Remboursement '+nomConj()+' (prévu)', amount:e.amount, type:'income'}));
+  const tx = transactions.filter(t=>t.date===iso).map(t=>({kind:'tx', id:t.id, libelle:t.description||(t.type==='income'?'Revenu':'Dépense'), amount:Number(t.montant)||0, type:t.type, p:partageOf(t)}));
+  return rec.concat(rb, tx);
+}
+
+function render(){
+  _rembCache = null;
+  load();
+  if(!DATA || !settings.dateReference){
+    app.innerHTML = `<div class="lock"><h2>Budget simple</h2><p>Aucune donnée trouvée. Ouvre d'abord <b>Bouk's Budget</b> sur ce téléphone, dans le même navigateur : cette appli utilise ses données.</p></div>`;
+    return;
+  }
+  if(settings.pinCode && !unlocked){
+    app.innerHTML = `<div class="lock"><h2>Code</h2><input type="password" inputmode="numeric" id="pin" placeholder="Ton code Bouk's Budget" autofocus><button class="btn b" style="margin-top:12px;width:100%" data-a="pin">Déverrouiller</button></div>`;
+    return;
+  }
+  const t = todayISO(), n = escapeHtml(nomConj());
+  const last = new Date(vy, vm+1, 0).getDate();
+  // soldes jour par jour du mois
+  const ev = getAllEvents(Math.max(vy, +settings.dateReference.slice(0,4)) + 1);
+  const byDay = {}; ev.forEach(e=>{ byDay[e.date] = (byDay[e.date]||0) + e.amount; });
+  const pv = new Date(vy, vm, 0);
+  let run = computeBalanceAt(fmtISO(pv.getFullYear(), pv.getMonth(), pv.getDate()));
+  const bal = {};
+  for(let d=1; d<=last; d++){ const iso = fmtISO(vy,vm,d); run += byDay[iso]||0; bal[iso] = run; }
+  const solde = computeBalanceAt(t), s24 = bal[fmtISO(vy,vm,24)];
+  const c = oweFor(vy, vm);
+
+  // carte « Mélanie te doit »
+  let owe = '';
+  if(c.active){
+    const paid = c.Vin>0 && c.resteDoit<0.01;
+    owe = `<div class="card owe">
+      <div class="k">${paid ? n+' a payé ✓' : n+' te doit le '+payLabel(c)}</div>
+      <div class="v">${fmtMoney(Math.max(c.resteDoit,0),true)}</div>
+      <div class="s">Pour la période du ${formatDateFr(c.ps)} au ${formatDateFr(c.pe)}${c.Vin>0?' · déjà reçu '+fmtMoney(c.Vin,true):''}</div>
+      <div class="row2"><button class="btn" data-a="detail">Voir le détail</button><button class="btn p" data-a="share">Envoyer à ${n}</button></div>
+    </div>`;
+  }
+
+  // calendrier
+  const first = (new Date(vy,vm,1).getDay()+6)%7;
+  let cells = '';
+  for(let i=0;i<first;i++) cells += '<div class="d e"></div>';
+  for(let d=1; d<=last; d++){
+    const iso = fmtISO(vy,vm,d); const it = dayItems(iso);
+    const dots = (it.some(x=>x.type==='income' && x.kind!=='remb')?'<i class="i"></i>':'') + (it.some(x=>x.type!=='income')?'<i class="o"></i>':'') + (it.some(x=>x.kind==='remb')?'<i class="r"></i>':'');
+    cells += `<button class="d${iso===t?' t':''}" data-day="${iso}"><span class="dots">${dots}</span><span class="n">${d}</span><span class="b ${bal[iso]<0?'neg':'pos'}">${short(bal[iso])}</span></button>`;
+  }
+
+  app.innerHTML = `
+  <div class="top">
+    <div class="nav"><button data-a="prev">‹</button><span class="m">${MONTHS_FULL[vm]} ${vy}</span><button data-a="next">›</button></div>
+    <div class="bal"><div><div class="k">Solde aujourd'hui</div><div class="v">${fmtMoney(solde,true)}</div></div>
+      <div style="text-align:right"><div class="k">Solde au 24 ${MONTHS_ABBR[vm]}</div><div class="v2">${fmtMoney(s24,true)}</div></div></div>
+  </div>
+  <main>
+    ${owe}
+    <div class="card"><div class="wd"><div>L</div><div>M</div><div>M</div><div>J</div><div>V</div><div>S</div><div>D</div></div><div class="grid">${cells}</div>
+      <p class="mut" style="margin:10px 0 0">Touche un jour pour voir ou ajouter une dépense.</p></div>
+    <div class="card">
+      <h3>Partage d'un achat</h3>
+      <input type="text" inputmode="decimal" id="calc-amount" placeholder="Montant de l'achat" value="${escapeHtml(calc.amount)}">
+      <label>Qui a payé ?</label>
+      <div class="seg pk">${[['G','Moi'],['M',nomConj()],['H','50 / 50']].map(([v,l])=>`<button class="${calc.payer===v?'on':''}" data-a="cp" data-v="${v}">${escapeHtml(l)}</button>`).join('')}</div>
+      <div class="res" id="calc-res">${calcRes()}</div>
+    </div>
+  </main>
+  ${renderSheet()}`;
+}
+
+function pctM(){ const f = partPctFixe(); if(f!=null) return f; const t=new Date(); let y=t.getFullYear(), m=t.getMonth(); if(t.getDate()<25){ m--; if(m<0){m=11;y--;} } return computePartage(y,m).pM; }
+function calcRes(){
+  const a = parseFloat(String(calc.amount).replace(/\s/g,'').replace(',','.')) || 0, n = escapeHtml(nomConj()), p = pctM();
+  const pc = v => (Math.round(v*1000)/10).toLocaleString('fr-FR')+' %';
+  if(calc.payer==='G') return `<div class="mut">${n} te doit (${pc(p)})</div><div class="v">${fmtMoney(a*p,true)}</div>`;
+  if(calc.payer==='M') return `<div class="mut">Tu dois à ${n} (${pc(1-p)})</div><div class="v">${fmtMoney(a*(1-p),true)}</div>`;
+  return `<div class="mut">Chacun paye</div><div class="v">${fmtMoney(a/2,true)}</div>`;
+}
+
+function renderSheet(){
+  if(!sheet) return '';
+  const n = escapeHtml(nomConj());
+  if(sheet.kind==='detail'){
+    const c = oweFor(vy, vm); const pc = (Math.round(c.pM*1000)/10).toLocaleString('fr-FR');
+    const list = (title, f) => { const L = c.lines.filter(f); if(!L.length) return ''; return `<div class="card"><h3>${title} · ${fmtMoney(L.reduce((a,l)=>a+l.amount,0),true)}</h3>${L.map(l=>`<div class="line"><div class="l">${escapeHtml(l.libelle)}<small>${formatDateFr(l.date)}</small></div><div class="a">${fmtMoney(l.amount,true)}</div></div>`).join('')}</div>`; };
+    return `<div class="sheet"><div class="bg" data-a="close"></div><div class="p">
+      <div class="h"><div><b>Ce que ${n} te doit</b><div class="mut">Le ${payLabel(c)} · du ${formatDateFr(c.ps)} au ${formatDateFr(c.pe)}</div></div><button class="x" data-a="close">✕</button></div>
+      <div class="card"><table class="tbl">
+        <tr><td>Sa part de la famille (${pc} % de ${fmtMoney(c.CF,true)})</td><td>+ ${fmtMoney(c.pM*c.CF,true)}</td></tr>
+        ${c.CH>0?`<tr><td>Moitié des dépenses 50/50</td><td>+ ${fmtMoney(c.CH/2,true)}</td></tr>`:''}
+        <tr><td>Ses dépenses perso</td><td>+ ${fmtMoney(c.CM,true)}</td></tr>
+        <tr><td>Moins sa moitié de la CAF</td><td>− ${fmtMoney(c.A/2,true)}</td></tr>
+        ${c.Vin>0?`<tr><td>Déjà payé</td><td>− ${fmtMoney(c.Vin,true)}</td></tr>`:''}
+        <tr class="t"><td>À payer</td><td>${fmtMoney(Math.max(c.resteDoit,0),true)}</td></tr>
+      </table></div>
+      ${list('Dépenses famille', l=>l.type!=='income' && l.p==='F')}
+      ${list('Dépenses 50/50', l=>l.type!=='income' && l.p==='H')}
+      ${list('Ses dépenses', l=>l.type!=='income' && l.p==='M')}
+      <button class="btn p" style="width:100%" data-a="share">Envoyer à ${n}</button>
+    </div></div>`;
+  }
+  if(sheet.kind==='day'){
+    const iso = sheet.iso, items = dayItems(iso);
+    const b = computeBalanceAt(iso);
+    const opts = form.type==='expense' ? [['F','Famille'],['G','Moi'],['M',nomConj()],['H','50 / 50']] : [['G','Moi'],['V','Virement de '+nomConj()]];
+    return `<div class="sheet"><div class="bg" data-a="close"></div><div class="p">
+      <div class="h"><div><b>${formatDateFull(iso)}</b><div class="mut">Solde ce jour : <b class="${b<0?'neg':'pos'}">${fmtMoney(b,true)}</b></div></div><button class="x" data-a="close">✕</button></div>
+      <div class="card">${items.length ? items.map(x=>`<div class="line"><div class="l">${escapeHtml(x.libelle)}${x.p?`<span class="tag">${escapeHtml(pLab(x.type,x.p))}</span>`:''}<small>${x.kind==='tx'?'Ajoutée':x.kind==='remb'?'Prévu':'Chaque mois'}</small></div><div class="a ${x.type==='income'?'pos':'neg'}">${x.type==='income'?'+':'−'} ${fmtMoney(x.amount,true)}</div>${x.kind==='tx'?`<button class="del" data-a="del" data-id="${x.id}">🗑</button>`:''}</div>`).join('') : '<div class="mut">Rien ce jour-là.</div>'}</div>
+      <div class="card">
+        <h3>Ajouter</h3>
+        <div class="seg">${[['expense','Dépense'],['income','Rentrée']].map(([v,l])=>`<button class="${form.type===v?'on':''}" data-a="ft" data-v="${v}">${l}</button>`).join('')}</div>
+        <label>Montant</label><input type="text" inputmode="decimal" id="f-amount" placeholder="0,00" value="${escapeHtml(form.amount)}">
+        <label>Libellé</label><input type="text" id="f-label" placeholder="ex. Courses" value="${escapeHtml(form.label)}">
+        <label>${form.type==='expense'?'Pour qui ?':'C\'est quoi ?'}</label>
+        <div class="seg pk">${opts.map(([v,l])=>`<button class="${form.p===v?'on':''}" data-a="fp" data-v="${v}">${escapeHtml(l)}</button>`).join('')}</div>
+        <button class="btn b" style="width:100%;margin-top:14px" data-a="add">Ajouter</button>
+      </div>
+    </div></div>`;
+  }
+  return '';
+}
+
+function recapText(){
+  const c = oweFor(vy, vm), n = nomConj(); const pc = (Math.round(c.pM*1000)/10).toLocaleString('fr-FR');
+  const L = [`Ce que tu me dois le ${payLabel(c)} (du ${formatDateFr(c.ps)} au ${formatDateFr(c.pe)})`, '',
+    `Ta part de la famille (${pc} % de ${fmtMoney(c.CF,true)}) : ${fmtMoney(c.pM*c.CF,true)}`];
+  if(c.CH>0) L.push(`Moitié des dépenses 50/50 : ${fmtMoney(c.CH/2,true)}`);
+  L.push(`Tes dépenses : ${fmtMoney(c.CM,true)}`, `Moins ta moitié de la CAF : –${fmtMoney(c.A/2,true)}`);
+  if(c.Vin>0) L.push(`Déjà payé : –${fmtMoney(c.Vin,true)}`);
+  L.push(`= À payer : ${fmtMoney(Math.max(c.resteDoit,0),true)}`);
+  const grp = (title, f) => { const G = c.lines.filter(f); if(!G.length) return; L.push('', `${title} :`); G.forEach(l=>L.push(`• ${formatDateFr(l.date)} ${l.libelle} : ${fmtMoney(l.amount,true)}`)); };
+  grp('Dépenses famille', l=>l.type!=='income' && l.p==='F');
+  grp('Dépenses 50/50', l=>l.type!=='income' && l.p==='H');
+  grp('Tes dépenses', l=>l.type!=='income' && l.p==='M');
+  return L.join('\n');
+}
+
+document.addEventListener('click', async e=>{
+  const day = e.target.closest('[data-day]');
+  if(day){ sheet = {kind:'day', iso:day.dataset.day}; form = {type:'expense', p:'F', amount:'', label:''}; render(); return; }
+  const btn = e.target.closest('[data-a]'); if(!btn) return;
+  const a = btn.dataset.a;
+  const keep = () => { const fa=$('#f-amount'), fl=$('#f-label'); if(fa) form.amount=fa.value; if(fl) form.label=fl.value; };
+  if(a==='pin'){ if(($('#pin')||{}).value === String(settings.pinCode)){ unlocked = true; render(); } else toast('Code incorrect'); return; }
+  if(a==='prev'){ vm--; if(vm<0){ vm=11; vy--; } render(); return; }
+  if(a==='next'){ vm++; if(vm>11){ vm=0; vy++; } render(); return; }
+  if(a==='close'){ sheet = null; render(); return; }
+  if(a==='detail'){ sheet = {kind:'detail'}; render(); return; }
+  if(a==='cp'){ calc.payer = btn.dataset.v; render(); return; }
+  if(a==='ft'){ keep(); form.type = btn.dataset.v; form.p = form.type==='expense' ? 'F' : 'G'; render(); return; }
+  if(a==='fp'){ keep(); form.p = btn.dataset.v; render(); return; }
+  if(a==='add'){
+    keep();
+    const m = parseFloat(String(form.amount).replace(/\s/g,'').replace(',','.'));
+    if(!(m>0)){ toast('Indique un montant'); return; }
+    const tx = {id:uid(), date:sheet.iso, type:form.type, montant:m, description:form.label.trim() || (form.type==='expense'?'Dépense':'Revenu'), categorie: form.type==='expense' ? 'Autre' : null, partage:form.p};
+    if(saveTx(list=>list.push(tx))){ form = {type:'expense', p:'F', amount:'', label:''}; render(); toast('Ajouté'); }
+    return;
+  }
+  if(a==='del'){ if(!confirm('Supprimer cette ligne ?')) return; if(saveTx(list=>{ const i=list.findIndex(x=>x.id===btn.dataset.id); if(i>=0) list.splice(i,1); })) render(); return; }
+  if(a==='share'){
+    const txt = recapText();
+    try{ if(navigator.share){ await navigator.share({title:'Récapitulatif', text:txt}); return; } }catch(err){ if(err && err.name==='AbortError') return; }
+    try{ await navigator.clipboard.writeText(txt); toast('Récap copié'); }catch(err){ toast('Copie impossible'); }
+  }
+});
+document.addEventListener('input', e=>{
+  if(e.target.id==='calc-amount'){ calc.amount = e.target.value; const r=$('#calc-res'); if(r) r.innerHTML = calcRes(); }
+});
+// Si Bouk's Budget a modifié les données pendant que cette appli était en arrière-plan
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && !document.activeElement.matches('input')) render(); });
+render();
+if('serviceWorker' in navigator) window.addEventListener('load', ()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script>
+</body>
+</html>
