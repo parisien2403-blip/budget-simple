@@ -467,12 +467,7 @@ function monthView(){
   ${selIn ? `<div class="shx"><div class="sh">${dLong(S.sel)}</div>${dayOcc.filter(o=>!o.skipped).length>1 ? `<button data-a="selmode">${S.selMode?'Terminé':'Sélectionner'}</button>` : ''}</div><div class="group">${dayOcc.length ? dayOcc.map(o=>occRow(o)).join('') : '<div class="empty">Rien ce jour-là.</div>'}${S.selMode
   ? `<button class="row addrow" data-a="pickall">${S.picked.length===dayOcc.filter(o=>!o.skipped).length?'Tout désélectionner':'Tout sélectionner'}</button><button class="row addrow" data-a="bulk" style="${S.picked.length?'':'opacity:.4'}"><b>Déplacer la sélection (${S.picked.length})</b></button>`
   : `<button class="row addrow" data-a="newday" data-t="chg">Ajouter une dépense ce jour</button><button class="row addrow" data-a="newday" data-t="rev">Ajouter un revenu ce jour</button>`}</div><div class="foot">Coche le rond quand l'opération est passée sur ton compte. Touche-la pour la déplacer ou l'annuler cette fois-ci.</div>` : ''}
-  <div class="sh">${MOIS[m]} ${y}</div>
-  <div class="group sum">
-    <div class="row"><div class="l">Revenus</div><div class="v pos">+${eur(rev)}</div></div>
-    <div class="row"><div class="l">Charges</div><div class="v neg">−${eur(chg)}</div></div>
-    <div class="row"><div class="l"><b>Reste</b></div><div class="v ${rev-chg<0?'neg':''}"><b>${eur(rev-chg)}</b></div></div>
-  </div></div></div>
+  </div></div>
 `;
 }
 
