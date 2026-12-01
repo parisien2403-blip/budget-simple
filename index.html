@@ -71,6 +71,12 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .pos{color:var(--green)}.neg{color:var(--red)}
 .empty{padding:14px 16px;color:var(--sec);font-size:15px}
 .sum .row .v{font-weight:600}
+.bal{display:flex;background:var(--card);border-radius:12px;margin-bottom:18px;width:100%;text-align:left}
+.bal>div{flex:1;padding:12px 16px}
+.bal>div+div{border-left:.5px solid var(--sep)}
+.bal .k{font-size:13px;color:var(--sec)}
+.bal .v{font-size:24px;font-weight:700;letter-spacing:-.3px;font-variant-numeric:tabular-nums;margin-top:2px}
+.bal .set{padding:14px 16px;color:var(--blue)}
 .pill{display:inline-block;font-size:12px;font-weight:600;border-radius:6px;padding:2px 7px;margin-left:8px;vertical-align:2px;color:#fff}
 .pill.M{background:#DB2777}.pill.H{background:var(--orange)}.pill.F{background:var(--blue)}
 .badge{display:inline-block;font-size:12px;color:var(--orange);margin-left:6px}
@@ -192,6 +198,37 @@ function occMonth(y, m){
   }
   return out.sort((p,q)=>p.date.localeCompare(q.date) || p.it.label.localeCompare(q.it.label));
 }
+// Solde du compte à une date : solde de départ (saisi) + revenus − charges entre les deux dates (dates réelles)
+function balanceAt(D2){
+  const ref = D.solde && D.solde.date; if(!ref) return null;
+  const lo = D2 < ref ? D2 : ref, hi = D2 < ref ? ref : D2;
+  const [ly,lm] = lo.split('-').map(Number), [hy,hm] = hi.split('-').map(Number);
+  const a = iso(ly, lm-2, 1), b = iso(hy, hm+1, 0);
+  let sum = 0;
+  for(const it of D.items) for(const nom of nominalDates(it, a, b)){
+    const date = D.moves[it.id+'|'+nom] || nom;
+    if(date > lo && date <= hi){ const amt = amountAt(it, nom); if(amt != null) sum += it.type==='rev' ? amt : -amt; }
+  }
+  return r2(D.solde.amount + (D2 >= ref ? sum : -sum));
+}
+function balView(){
+  if(!D.solde) return `<button class="bal" data-a="solde"><div class="set">Indique le solde de ton compte pour voir ton solde du jour et ton solde au 24 ›</div></button>`;
+  const t = today(), [y,m,d] = t.split('-').map(Number);
+  const d24 = d <= 24 ? iso(y, m-1, 24) : iso(y, m, 24);
+  const b1 = balanceAt(t), b2 = balanceAt(d24);
+  return `<button class="bal" data-a="solde"><div><div class="k">Solde du jour</div><div class="v ${b1<0?'neg':''}">${eur(b1)}</div></div><div><div class="k">Solde au ${dShort(d24).replace(/ \d{4}$/,'')}</div><div class="v ${b2<0?'neg':''}">${eur(b2)}</div></div></button>`;
+}
+function soldeInner(){
+  const s = S.sheet;
+  return `<div class="grab"></div>
+    <div class="nav"><button class="link" data-a="cancel">Annuler</button><b>Solde du compte</b><button class="link r" data-a="soldesave">OK</button></div>
+    <div class="group" style="margin-top:8px">
+      <div class="row f"><label for="b-amount">Solde</label><input id="b-amount" inputmode="decimal" placeholder="0,00 €" value="${esc(s.amount)}"></div>
+      <div class="row f"><label for="b-date">Au</label><input type="date" id="b-date" value="${s.date}"></div>
+    </div>
+    <div class="foot">Recopie le solde de ton compte bancaire à une date. L'appli calcule ensuite ton solde chaque jour avec tes revenus et tes charges.</div>`;
+}
+
 function melanieMonth(y, m){
   // charges partagées (+) et revenus 50/50 (− la moitié, déduite de ce qu'elle doit)
   const L = occMonth(y, m).filter(o=>share(o.it)!==0).map(o=>({...o, part: r2(o.amount*share(o.it))}));
@@ -209,9 +246,10 @@ let S = {view:'year', y:T.getFullYear(), m:T.getMonth(), sel:today(), tab:'rev',
 
 function render(){
   $('#app').innerHTML = (S.view==='year' ? yearView() : monthView()) + tabsView();
+  const tEl = document.querySelector('#app .title'); if(tEl) tEl.insertAdjacentHTML('afterend', balView());
   const ex = document.querySelector('.sheet');
   if(!S.sheet){ ex?.remove(); return; }
-  const inner = S.sheet.kind==='occ' ? occInner() : sheetInner();
+  const inner = S.sheet.kind==='occ' ? occInner() : S.sheet.kind==='solde' ? soldeInner() : sheetInner();
   if(ex){ const p = ex.querySelector('.p'), sc = p.scrollTop; p.innerHTML = inner; p.scrollTop = sc; }
   else document.body.insertAdjacentHTML('beforeend', `<div class="sheet"><div class="bg" data-a="cancel"></div><div class="p">${inner}</div></div>`);
 }
@@ -405,6 +443,10 @@ document.addEventListener('click', async e=>{
       if(v === S.sheet.nom) delete D.moves[key]; else D.moves[key] = v;
       const back = v === S.sheet.nom; save(); S.sheet = null; if(v.slice(0,7)===iso(S.y,S.m,1).slice(0,7)) S.sel = v; toast(back ? 'Remise à sa date prévue' : 'Déplacée au '+dShort(v)); break; }
     case 'moveback': delete D.moves[S.sheet.id+'|'+S.sheet.nom]; save(); S.sheet = null; toast('Remise à sa date prévue'); break;
+    case 'solde': S.sheet = {kind:'solde', amount: D.solde ? String(D.solde.amount).replace('.',',') : '', date: D.solde ? D.solde.date : today()}; break;
+    case 'soldesave': { const v = num(($('#b-amount')||{}).value), dt = ($('#b-date')||{}).value;
+      if(isNaN(v) || !dt){ toast('Indique un solde et une date'); return; }
+      D.solde = {amount:v, date:dt}; save(); S.sheet = null; toast('Solde enregistré'); break; }
     case 'cancel': S.sheet = null; break;
     case 'ok': commit(); return;
     case 'who': readSheet(); S.sheet.who = b.dataset.v; break;
