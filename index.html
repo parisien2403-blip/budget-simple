@@ -114,7 +114,7 @@ html.desk .wrap .lay{display:none}
 html.desk .title{font-size:38px;margin-top:0}
 html.desk .mgrid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(320px,1fr);gap:30px;align-items:start;max-width:1280px}
 html.desk .narrow{max-width:760px}
-html.desk .year{grid-template-columns:repeat(4,1fr);gap:28px 30px;max-width:1280px}
+html.desk .year{grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:28px 30px;max-width:1280px}
 html.desk .mini .mn{font-size:19px}
 html.desk .mini .g{font-size:11px}
 html.desk .mini .g span{height:16px;line-height:16px}
@@ -132,6 +132,20 @@ html.desk .sheet{align-items:center}
 html.desk .sheet .p{height:auto;max-height:86vh;max-width:560px;border-radius:16px;animation:pop .2s ease-out}
 html.desk .sheet .grab{display:none}
 @keyframes pop{from{transform:scale(.96);opacity:0}}
+
+/* Format PC sur écran étroit (Fold déplié, tablette) : barre latérale en icônes, une colonne */
+@media (max-width:1100px){
+html.desk .side{width:76px;padding:18px 10px;align-items:center}
+html.desk .side .brand{padding:0 0 20px;justify-content:center}
+html.desk .side .brand span,html.desk .side .nav-i span{display:none}
+html.desk .side .nav-i{justify-content:center;padding:12px 0;width:52px}
+html.desk .wrap{margin-left:76px;padding:22px 24px 40px}
+html.desk .year{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:22px 20px}
+}
+@media (max-width:860px){
+html.desk .mgrid{grid-template-columns:minmax(0,1fr)}
+html.desk .day{height:70px}
+}
 html.desk .row:not(.f):hover{background:rgba(120,120,128,.06)}
 .pill{display:inline-block;font-size:12px;font-weight:600;border-radius:6px;padding:2px 7px;margin-left:8px;vertical-align:2px;color:#fff}
 .pill.M{background:#DB2777}.pill.H{background:var(--orange)}.pill.F{background:var(--blue)}
@@ -437,7 +451,7 @@ function tabBar(){
   return `<nav class="tabbar"><div class="in">${[['home','Calendrier'],['rev','Revenus'],['chg','Charges'],['mel','Mélanie'],['set','Réglages']].map(([k,l])=>`<button class="${S.screen===k?'on':''}" data-a="go" data-s="${k}">${ICO[k]}<span>${l}</span></button>`).join('')}</div></nav>`;
 }
 function sideBar(){
-  return `<aside class="side"><div class="brand"><img src="icon-192.png" alt="">Budget</div>${[['home','Calendrier'],['rev','Revenus'],['chg','Charges'],['mel','Mélanie'],['set','Réglages']].map(([k,l])=>`<button class="nav-i${S.screen===k?' on':''}" data-a="go" data-s="${k}">${ICO[k]}<span>${l}</span></button>`).join('')}<div class="sp"></div><button class="nav-i" data-a="layout">${LAY_ICO(true)}<span>Format téléphone</span></button></aside>`;
+  return `<aside class="side"><div class="brand"><img src="icon-192.png" alt=""><span>Budget</span></div>${[['home','Calendrier'],['rev','Revenus'],['chg','Charges'],['mel','Mélanie'],['set','Réglages']].map(([k,l])=>`<button class="nav-i${S.screen===k?' on':''}" data-a="go" data-s="${k}">${ICO[k]}<span>${l}</span></button>`).join('')}<div class="sp"></div><button class="nav-i" data-a="layout" title="Format téléphone">${LAY_ICO(true)}<span>Format téléphone</span></button></aside>`;
 }
 function screenTitle(t, plus){ return `<div class="bar"></div><div class="title"><span>${t}</span>${plus?'<button class="plus" data-a="new" aria-label="Ajouter">+</button>':''}</div>`; }
 function setView(){
