@@ -6,6 +6,8 @@
 <meta name="theme-color" content="#F2F2F7" id="tc">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -19,7 +21,7 @@
 html.dark{ --bg:#000; --card:#1C1C1E; --label:#fff; --sec:rgba(235,235,245,.6); --ter:rgba(235,235,245,.3);
     --sep:rgba(84,84,88,.6); --fill:rgba(118,118,128,.24); --blue:#0A84FF; --green:#30D158; --red:#FF453A; --orange:#FF9F0A; --today:#FF453A; --sheet:#1C1C1E; --accent:#30D158; }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--label);font:17px/1.3 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+html,body{margin:0;background:var(--bg);color:var(--label);font:17px/1.3 "Plus Jakarta Sans",-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 .wrap{max-width:640px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 8px) 16px calc(40px + env(safe-area-inset-bottom))}
 
@@ -39,14 +41,18 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .mini.cur .mn{color:var(--red)}
 .mini .g{display:grid;grid-template-columns:repeat(7,1fr);gap:2px 0;font-size:8.5px;text-align:center;font-weight:500}
 .mini .g span{height:12px;line-height:12px}
+html.desk .mini .g{gap:0;border-top:1px solid var(--sep);border-left:1px solid var(--sep)}
+html.desk .mini .g span{border-right:1px solid var(--sep);border-bottom:1px solid var(--sep)}
 .mini .g .t{background:var(--today);color:#fff;border-radius:50%;font-weight:700}
 
 /* Vue mois */
 .cal{background:var(--card);border-radius:12px;padding:10px 6px 6px;margin-bottom:22px}
 .wd{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:11px;font-weight:600;color:var(--sec);text-transform:uppercase;margin-bottom:4px}
-.days{display:grid;grid-template-columns:repeat(7,1fr);row-gap:2px}
-.day{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;height:50px;padding-top:4px;border-top:.5px solid var(--sep)}
-.day.e{border-top-color:transparent}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:1px;background:var(--sep);border:1px solid var(--sep);border-radius:10px;overflow:hidden}
+.day{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;height:52px;padding-top:5px;background:var(--card)}
+.day.e{background:color-mix(in srgb,var(--card) 70%,var(--bg))}
+.day.wk{background:color-mix(in srgb,var(--card) 94%,#787880)}
+
 .day .n{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:400}
 .day.wk .n{color:var(--sec)}
 .day.t .n{color:var(--today);font-weight:600}
@@ -450,6 +456,7 @@ function monthView(){
     const dots = (o.some(x=>!x.skipped && x.it.type==='rev')?'<i class="g1"></i>':'') + (o.some(x=>!x.skipped && x.it.type==='chg')?'<i class="r1"></i>':'');
     days += `<button class="day${s===t?' t':''}${s===S.sel?' s':''}${wd>4?' wk':''}" data-a="sd" data-d="${s}"><span class="n">${d}</span><span class="dots">${dots}</span>${dbal[s]!=null?`<span class="db ${dbal[s]<0?'neg':''}">${eur(dbal[s]).replace(/,\d\d/,'')}</span>`:''}</button>`;
   }
+  for(let i=(first+dim(y,m))%7; i && i<7; i++) days += '<div class="day e"></div>';
   const rev = occ.filter(x=>!x.skipped && x.it.type==='rev').reduce((a,x)=>a+x.amount,0);
   const chg = occ.filter(x=>!x.skipped && x.it.type==='chg').reduce((a,x)=>a+x.amount,0);
   const selIn = S.sel.slice(0,7) === iso(y,m,1).slice(0,7);
