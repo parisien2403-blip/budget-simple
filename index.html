@@ -113,6 +113,17 @@ html.dark .tabbar{background:rgba(22,22,22,.86)}
 .mtiles .cur{box-shadow:inset 0 0 0 2px var(--today)}
 .mtiles .cur .mn{color:var(--today)}
 .mtiles .mt:active{transform:scale(.97)}
+.ico{width:34px;height:34px;border-radius:50%;flex:none;object-fit:cover}
+.ico.tx{display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;letter-spacing:-.3px}
+.ico.tx.sm{font-size:9px}
+.ico.tx.none{background:var(--fill);color:var(--sec);font-size:16px;font-weight:500}
+.icopick{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:4px;background:var(--card);border-radius:12px;padding:8px;margin-bottom:22px}
+.icopick::-webkit-scrollbar{display:none}
+.icopick .ip{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0;border-radius:12px}
+.icopick .ip .ico{width:38px;height:38px}
+.icopick .ip i{font-style:normal;font-size:10px;color:var(--sec);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:58px}
+.icopick .ip.on{background:var(--fill);box-shadow:inset 0 0 0 2px var(--accent)}
+.icopick .ip.on i{color:var(--label);font-weight:600}
 .brandbar{margin-bottom:4px}
 .brandm{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:700;letter-spacing:-.2px}
 .brandm img{width:34px;height:34px;border-radius:9px;box-shadow:0 1px 3px rgba(0,0,0,.15)}
@@ -299,6 +310,26 @@ function nominalDates(it, a, b){
 }
 // Opérations dont la date RÉELLE tombe dans le mois (une opération déplacée change de jour, voire de mois)
 // Remboursement de Mélanie : revenu automatique le 1er de chaque mois (déplaçable), montant de l'onglet Mélanie
+/* ================= Icônes des opérations ================= */
+const ICONS = [
+  ['courses','Courses'],['banque','Banque de France'],['essence','Essence'],['fastfood','Fast-food'],['restaurant','Restaurant'],
+  ['tabac','Tabac'],['cadeaux','Cadeaux'],['virement','Virement'],['frais','Frais bancaires'],['assurance','Assurance'],
+  ['facture','Facture'],['mutuelle','Mutuelle'],['docteur','Docteur'],['internet','Internet'],['promo','Achats en ligne'],
+  ['t:amazon','Amazon','Amazon','#FF9900','#131921'],['t:ps','PlayStation','PS','#00439C','#fff'],['t:sfr','SFR','SFR','#E2001A','#fff'],['t:orange','Orange','orange','#FF7900','#fff'],
+  ['t:auto','Initiales','','#8E8E93','#fff']
+];
+const ICO_BY = Object.fromEntries(ICONS.map(x=>[x[0],x]));
+// Icône proposée d'après le libellé, tant que tu n'en as pas choisi
+const GUESS = [[/banque de france|synergie|lcl|cr[ée]dit|pr[êe]t/i,'banque'],[/course|leclerc|carrefour|auchan|lidl|intermarch|super ?u\b|aldi/i,'courses'],[/playstation|\bps ?(store|plus|5)/i,'t:ps'],[/essence|carbu|\btotal(energies)?\b|station[- ]service/i,'essence'],[/mc ?do|burger|kfc|fast/i,'fastfood'],[/resto|restaurant/i,'restaurant'],[/tabac|cigar/i,'tabac'],[/cadeau|no[eë]l|anniv/i,'cadeaux'],[/rembours|virement|caf\b|pension/i,'virement'],[/frais|agios|cotisation carte/i,'frais'],[/assurance|allianz|axa|maif|macif|gmf|matmut/i,'assurance'],[/mutuelle/i,'mutuelle'],[/docteur|m[ée]decin|pharma|dentiste/i,'docteur'],[/internet|box|free\b|bouygues/i,'internet'],[/facture|edf|engie|eau\b|gaz/i,'facture'],[/amazon/i,'t:amazon'],[/playstation|\bps ?(store|plus|5)/i,'t:ps'],[/\bsfr\b/i,'t:sfr'],[/\borange\b/i,'t:orange'],[/cdiscount|vinted|temu|shein/i,'promo']];
+const icoKey = it => it.ico ? (it.ico==='none' ? null : it.ico) : ((GUESS.find(([r])=>r.test(it.label||''))||[])[1] || 't:auto');
+const initials = l => (l||'?').replace(/[^\p{L}\p{N} ]/gu,' ').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase() || '?';
+function icoHTML(k, label, cls='ico'){
+  const x = ICO_BY[k]; if(!x) return '';
+  if(!k.startsWith('t:')) return `<img class="${cls}" src="ico/${k}.png" alt="">`;
+  const txt = k==='t:auto' ? initials(label) : x[2];
+  return `<span class="${cls} tx${txt.length>3?' sm':''}" style="background:${x[3]};color:${x[4]}">${esc(txt)}</span>`;
+}
+const itIco = it => icoHTML(icoKey(it), it.label);
 const MEL = {id:'mel', type:'rev', label:'Remboursement Mélanie', who:'G', freq:'month', virtual:true};
 function melAmount(nom){ const [y,m] = nom.split('-').map(Number); const mm = melanieMonth(y, m-1); const v = mm.paid!=null ? mm.paid : mm.due; return v>0.005 ? r2(v) : 0; }
 function occMonth(y, m, withMel = true){
@@ -447,7 +478,7 @@ const CHECK = '<svg viewBox="0 0 14 14"><path d="M2.5 7.5l3 3 6-7" fill="none" s
 function occRow(o, withDate){
   const rev = o.it.type==='rev', k = o.it.id+'|'+o.nom, done = !!D.done[k];
   const sub = [withDate ? dDay(o.date) : (rev ? 'Revenu' : 'Charge'), done ? 'passée' : '', o.skipped ? 'annulée cette fois-ci' : '', o.moved ? 'déplacée (prévue le '+dShort(o.nom)+')' : '', o.changed ? 'montant changé (prévu '+eur(o.base)+')' : ''].filter(Boolean).join(' · ');
-  return `<div class="row${done?' done':''}" style="${o.skipped?'opacity:.5':''}">${S.selMode ? (()=>{ const on = S.picked.includes(k); return `<button class="chk pk${on?' on':''}" data-a="pick" data-k="${k}" aria-label="Sélectionner">${on?CHECK:''}</button>`; })() : o.skipped ? '<span style="width:24px;flex:none"></span>' : `<button class="chk${done?' on':''}" data-a="tick" data-k="${k}" aria-label="${done?'Décocher':'Cocher comme passée'}">${done?CHECK:''}</button>`}<button class="rowb" data-a="occ" data-id="${o.it.id}" data-nom="${o.nom}"><div class="l"><span class="lb">${esc(o.it.label)}</span>${pill(o.it)}<div class="s">${sub}</div></div><div class="v ${rev?'pos':'neg'}" style="${o.skipped?'text-decoration:line-through':''}${done?';opacity:.6':''}">${rev?'+':'−'}${eur(o.amount)}</div>${ROW_CH}</button></div>`;
+  return `<div class="row${done?' done':''}" style="${o.skipped?'opacity:.5':''}">${S.selMode ? (()=>{ const on = S.picked.includes(k); return `<button class="chk pk${on?' on':''}" data-a="pick" data-k="${k}" aria-label="Sélectionner">${on?CHECK:''}</button>`; })() : o.skipped ? '<span style="width:24px;flex:none"></span>' : `<button class="chk${done?' on':''}" data-a="tick" data-k="${k}" aria-label="${done?'Décocher':'Cocher comme passée'}">${done?CHECK:''}</button>`}<button class="rowb" data-a="occ" data-id="${o.it.id}" data-nom="${o.nom}">${itIco(o.it)}<div class="l"><span class="lb">${esc(o.it.label)}</span>${pill(o.it)}<div class="s">${sub}</div></div><div class="v ${rev?'pos':'neg'}" style="${o.skipped?'text-decoration:line-through':''}${done?';opacity:.6':''}">${rev?'+':'−'}${eur(o.amount)}</div>${ROW_CH}</button></div>`;
 }
 
 function monthView(){
@@ -519,7 +550,7 @@ function listView(){
     const cur = amountAt(it, t), ended = it.end && it.end < t, future = it.start > t;
     const sub = [freqTxt(it), it.freq!=='once' && future ? 'dès le '+dShort(it.start) : '', it.freq!=='once' && it.end ? (ended ? 'terminé' : 'jusqu\'au '+dShort(it.end)) : '', it.paliers.length>1 ? it.paliers.length+' paliers' : ''].filter(Boolean).join(' · ');
     const shown = cur==null ? it.paliers[0].amount : cur;
-    return `<button class="row" data-a="ed" data-id="${it.id}"><div class="l">${esc(it.label)}${pill(it)}<div class="s">${sub}</div></div><div class="v ${ended?'':type==='rev'?'pos':'neg'}" style="${ended?'color:var(--sec)':''}">${eur(shown)}</div>${ROW_CH}</button>`;
+    return `<button class="row" data-a="ed" data-id="${it.id}">${itIco(it)}<div class="l">${esc(it.label)}${pill(it)}<div class="s">${sub}</div></div><div class="v ${ended?'':type==='rev'?'pos':'neg'}" style="${ended?'color:var(--sec)':''}">${eur(shown)}</div>${ROW_CH}</button>`;
   }).join('');
   return `<div class="group">${rows || `<div class="empty">Aucun ${type==='rev'?'revenu':'charge'} pour l'instant.</div>`}
     <button class="row addrow" data-a="new">${type==='rev'?'Ajouter un revenu':'Ajouter une charge'}</button></div>`;
@@ -537,7 +568,7 @@ function melView(){
     ${paid!=null
       ? `<button class="row" data-a="paid"><div class="l">Payé par Mélanie ✓</div><div class="v pos">${eur(paid)}</div>${ROW_CH}</button>`
       : `<button class="row addrow" data-a="paid">Mélanie a payé ce mois</button>`}</div>
-  ${L.length ? `<div class="group">${L.map(o=>`<div class="row"><div class="l">${esc(o.it.label)}${pill(o.it)}<div class="s">${dDay(o.date)} · ${o.part<0?'revenu · ':''}${rate(o.it)} de ${eur(o.amount)}</div></div><div class="v ${o.part<0?'pos':''}">${o.part<0?'−'+eur(-o.part):eur(o.part)}</div></div>`).join('')}</div>
+  ${L.length ? `<div class="group">${L.map(o=>`<div class="row">${itIco(o.it)}<div class="l">${esc(o.it.label)}${pill(o.it)}<div class="s">${dDay(o.date)} · ${o.part<0?'revenu · ':''}${rate(o.it)} de ${eur(o.amount)}</div></div><div class="v ${o.part<0?'pos':''}">${o.part<0?'−'+eur(-o.part):eur(o.part)}</div></div>`).join('')}</div>
     ` : '<div class="foot" style="margin-top:0">Aucune charge partagée ce mois-ci.</div>'}
   <div class="sh">Opérations ajoutées</div>
   <div class="group">${A.map(a=>`<button class="row" data-a="adjed" data-id="${a.id}"><div class="l">${esc(a.label)}<div class="s">${a.amount<0?'à déduire':'elle te doit'}</div></div><div class="v ${a.amount<0?'pos':''}">${a.amount<0?'−'+eur(-a.amount):eur(a.amount)}</div>${ROW_CH}</button>`).join('')}
@@ -552,8 +583,8 @@ function melView(){
 function openEditor(it, preset){
   const t = today();
   S.sheet = !it
-    ? Object.assign({kind:'item', isNew:true, id:uid(), type:S.tab==='rev'?'rev':'chg', label:'', freq:'month', day:'', wd:wdOf(t), who:'G', amount:'', start:t, end:'', extra:[]}, preset||{})
-    : {kind:'item', isNew:false, id:it.id, type:it.type, label:it.label, freq:it.freq, day:it.day?String(it.day):'', wd:it.wd??wdOf(it.start), who:it.who||'G', amount:String(it.paliers[0].amount).replace('.',','), start:it.start, end:it.end||'', extra:it.paliers.slice(1).map(p=>({from:p.from, amount:String(p.amount).replace('.',',')}))};
+    ? Object.assign({kind:'item', isNew:true, id:uid(), type:S.tab==='rev'?'rev':'chg', label:'', freq:'month', day:'', wd:wdOf(t), who:'G', ico:'', amount:'', start:t, end:'', extra:[]}, preset||{})
+    : {kind:'item', isNew:false, id:it.id, type:it.type, label:it.label, ico:it.ico||'', freq:it.freq, day:it.day?String(it.day):'', wd:it.wd??wdOf(it.start), who:it.who||'G', amount:String(it.paliers[0].amount).replace('.',','), start:it.start, end:it.end||'', extra:it.paliers.slice(1).map(p=>({from:p.from, amount:String(p.amount).replace('.',',')}))};
   render();
 }
 function readSheet(){
@@ -573,6 +604,8 @@ function sheetInner(){
       <div class="row f"><label for="e-label">Libellé</label><input id="e-label" placeholder="${s.type==='rev'?'ex. Salaire':'ex. Courses'}" value="${esc(s.label)}"></div>
       <div class="row f"><label for="e-amount">Montant</label><input id="e-amount" inputmode="decimal" placeholder="0,00 €" value="${esc(s.amount)}"></div>
     </div>
+    <div class="sh">Icône</div>
+    <div class="icopick">${(()=>{ const cur = s.ico || ((GUESS.find(([r])=>r.test(s.label||''))||[])[1]) || 't:auto'; return `<button class="ip${cur==='none'?' on':''}" data-a="ico" data-v="none" aria-label="Aucune"><span class="ico tx none">∅</span></button>` + ICONS.map(x=>`<button class="ip${cur===x[0]?' on':''}" data-a="ico" data-v="${x[0]}" title="${x[1]}">${icoHTML(x[0], s.label||x[1])}<i>${x[1]}</i></button>`).join(''); })()}</div>
     <div class="sh">Pour qui ?</div><div style="margin-bottom:${s.type==='rev'?'8':'22'}px">${segH('who', s.type==='chg' ? [['G','Moi'],['M','Mélanie'],['H','50/50'],['F','Famille']] : [['G','Moi'],['H','50/50']], s.who)}</div>
     ${s.type==='rev' ? '<div class="foot" style="margin-top:0">50/50 : ne change rien à ton budget, mais la moitié est déduite de ce que Mélanie te doit.</div>' : ''}
     <div class="sh">Répétition</div>
@@ -614,6 +647,7 @@ function commit(){
   if(s.freq==='month') it.day = day;
   if(s.freq==='week') it.wd = s.wd;
   it.who = s.type==='rev' && !['G','H'].includes(s.who) ? 'G' : s.who;
+  if(s.ico) it.ico = s.ico;
   const i = D.items.findIndex(x=>x.id===it.id);
   if(i>=0) D.items[i] = it; else D.items.push(it);
   save(); S.sheet = null; render(); toast(s.isNew ? (s.type==='rev'?'Revenu ajouté':'Charge ajoutée') : 'Enregistré');
@@ -824,6 +858,7 @@ document.addEventListener('click', async e=>{
     case 'cancel': S.sheet = null; break;
     case 'ok': commit(); return;
     case 'who': readSheet(); S.sheet.who = b.dataset.v; break;
+    case 'ico': readSheet(); S.sheet.ico = b.dataset.v; break;
     case 'freq': readSheet(); S.sheet.freq = b.dataset.v; break;
     case 'addpal': readSheet(); S.sheet.extra.push({from:'', amount:''}); break;
     case 'delpal': readSheet(); S.sheet.extra.splice(+b.dataset.i,1); break;

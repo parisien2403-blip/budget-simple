@@ -1,5 +1,5 @@
-const CACHE = 'budget-simple-v31';
-const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
+const CACHE = 'budget-simple-v32';
+const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './ico/assurance.png', './ico/banque.png', './ico/cadeaux.png', './ico/courses.png', './ico/docteur.png', './ico/essence.png', './ico/facture.png', './ico/fastfood.png', './ico/frais.png', './ico/internet.png', './ico/mutuelle.png', './ico/promo.png', './ico/restaurant.png', './ico/tabac.png', './ico/virement.png'];
 
 self.addEventListener('install', (event) => {
   // cache:'reload' : on va chercher les fichiers sur le serveur, jamais dans le cache du navigateur
