@@ -98,6 +98,12 @@ html.dark .tabbar{background:rgba(22,22,22,.86)}
 .plus{width:36px;height:36px;border-radius:50%;background:var(--fill);color:var(--accent);font-size:26px;line-height:34px;text-align:center;font-weight:400}
 .lay{width:36px;height:36px;border-radius:50%;background:var(--fill);color:var(--accent);display:flex;align-items:center;justify-content:center;margin-left:auto}
 .lay svg{width:20px;height:20px}
+.mlist .mrow{min-height:64px}
+.mlist .mt{font-size:17px;font-weight:600}
+.mlist .past .mt{color:var(--sec)}
+.mlist .now{display:inline-block;margin-left:8px;font-size:11px;font-weight:600;color:#fff;background:var(--today);border-radius:6px;padding:2px 7px;vertical-align:2px}
+.mlist .s .pos{color:var(--green,#34C759)} .mlist .s .neg{color:var(--red)}
+.mlist .v{text-align:right} .mlist .v .ms{font-size:11px;color:var(--sec);margin-bottom:1px} .mlist .v b{font-size:16px} .mlist .v b.neg{color:var(--red)}
 .brandm{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:700;letter-spacing:-.2px}
 .brandm img{width:34px;height:34px;border-radius:9px;box-shadow:0 1px 3px rgba(0,0,0,.15)}
 .side{display:none}
@@ -399,9 +405,24 @@ function yearView(){
     const first = (new Date(S.y,m,1).getDay()+6)%7; let g = '';
     for(let i=0;i<first;i++) g += '<span></span>';
     for(let d=1; d<=dim(S.y,m); d++){ const s = iso(S.y,m,d); g += `<span class="${s===t?'t':''}">${d}</span>`; }
+    if(!isDesk()){ html += ''; continue; }
     html += `<button class="mini" data-a="om" data-m="${m}"><div class="mn">${ABR[m].charAt(0).toUpperCase()+ABR[m].slice(1)}</div><div class="g">${g}</div></button>`;
   }
-  return html + '</div>';
+  if(!isDesk()) html = html.replace('<div class="year">','') + monthList();
+  else html += '</div>';
+  return html;
+}
+// Format téléphone : un onglet par mois (revenus, charges, reste et solde en fin de mois)
+function monthList(){
+  const now = new Date(), cy = now.getFullYear(), cm = now.getMonth();
+  let h = '<div class="group mlist">';
+  for(let m=0; m<12; m++){
+    let rev = 0, chg = 0;
+    for(const o of occMonth(S.y, m)){ if(o.skipped) continue; if(o.it.type==='rev') rev += o.amount; else chg += o.amount; }
+    const eom = iso(S.y, m, dim(S.y, m)), end = D.solde && eom >= D.solde.date ? balanceAt(eom) : null, cur = S.y===cy && m===cm, past = S.y<cy || (S.y===cy && m<cm);
+    h += `<button class="row mrow${cur?' cur':''}${past?' past':''}" data-a="om" data-m="${m}"><div class="l"><span class="mt">${MOIS[m]}</span>${cur?'<span class="now">En cours</span>':''}<div class="s"><span class="pos">+${eur(rev)}</span> · <span class="neg">−${eur(chg)}</span></div></div><div class="v"><div class="ms">Fin de mois</div><b class="${end!=null&&end<0?'neg':''}">${end==null?'—':eur(end)}</b></div>${ROW_CH}</button>`;
+  }
+  return h + '</div>';
 }
 
 const CHECK = '<svg viewBox="0 0 14 14"><path d="M2.5 7.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
