@@ -434,7 +434,7 @@ function melView(){
   <div class="group">${A.map(a=>`<button class="row" data-a="adjed" data-id="${a.id}"><div class="l">${esc(a.label)}<div class="s">${a.amount<0?'à déduire':'elle te doit'}</div></div><div class="v ${a.amount<0?'pos':''}">${a.amount<0?'−'+eur(-a.amount):eur(a.amount)}</div>${ROW_CH}</button>`).join('')}
     <button class="row addrow" data-a="adjnew">Ajouter une opération</button></div>
   <div class="foot">Pour corriger ce qu'elle te doit ce mois-ci (dépenses oubliées, avance…). Ça ne change pas ton budget.</div>
-  ${L.length || A.length ? '<div class="group"><button class="row addrow" data-a="sharemel" style="justify-content:center">Envoyer le récapitulatif à Mélanie</button></div>' : ''}
+  ${L.length || A.length ? '<div class="group"><button class="row addrow" data-a="melpdf" style="justify-content:center"><b>Récapitulatif PDF pour Mélanie</b></button><button class="row addrow" data-a="sharemel" style="justify-content:center">Envoyer en message texte</button></div>' : ''}
   <div class="foot" style="margin-top:0">Ce montant est ajouté automatiquement à tes revenus le 1er du mois. Pour le décaler (salaire le 2 ou le 3), touche-le dans le calendrier.</div>
   <div class="foot">Part Famille : ${pctTxt()} (modifiable dans Réglages).</div>`;
 }
@@ -558,6 +558,82 @@ function bulkInner(){
     <div class="group" style="margin-top:8px"><div class="row f"><label for="k-date">Nouvelle date</label><input type="date" id="k-date" value="${S.sel}"></div></div>
     <div class="foot">Seulement cette fois-ci : les autres échéances ne bougent pas.</div>`;
 }
+/* ================= PDF du récapitulatif ================= */
+function loadJsPDF(){
+  if(window.jspdf) return Promise.resolve();
+  return new Promise((ok,ko)=>{ const sc=document.createElement('script'); sc.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'; sc.onload=ok; sc.onerror=ko; document.head.appendChild(sc); });
+}
+function imgData(src){ return fetch(src).then(r=>r.blob()).then(b=>new Promise(ok=>{ const fr=new FileReader(); fr.onload=()=>ok(fr.result); fr.readAsDataURL(b); })).catch(()=>null); }
+async function melPdf(){
+  try{ await loadJsPDF(); }catch(e){ toast('Connexion internet nécessaire pour créer le PDF'); return; }
+  const {jsPDF} = window.jspdf, doc = new jsPDF({unit:'mm', format:'a4'});
+  const {L, A, total, rep, due} = melanieMonth(S.y, S.m);
+  const M = v => eur(v).replace(/[  ]/g,' ');
+  const W = 210, X0 = 16, X1 = W-16, mois = MOIS[S.m]+' '+S.y, pay = '1er '+MOIS[S.m].toLowerCase()+' '+S.y;
+  const GREEN = [36,138,61], DARK = [28,92,67], GREY = [110,110,115], LIGHT = [246,247,246];
+  let y = 0;
+  const page = () => { doc.addPage(); y = 20; };
+  const need = h => { if(y + h > 280) page(); };
+  // En-tête
+  doc.setFillColor(...DARK); doc.rect(0,0,W,38,'F');
+  const logo = await imgData('icon-192.png');
+  if(logo) doc.addImage(logo,'PNG',X0,8,22,22);
+  doc.setTextColor(255,255,255); doc.setFont('helvetica','bold'); doc.setFontSize(20);
+  doc.text('Récapitulatif — '+mois, X0+28, 18);
+  doc.setFont('helvetica','normal'); doc.setFontSize(11);
+  doc.text('Ce que tu me dois, à régler le '+pay, X0+28, 26);
+  y = 50;
+  // Groupes
+  const G = [
+    {t:'Dépenses de la famille', s:'ta part : '+pctTxt(), f:o=>o.it.type==='chg' && o.it.who==='F'},
+    {t:'Dépenses partagées 50/50', s:'ta part : la moitié', f:o=>o.it.type==='chg' && o.it.who==='H'},
+    {t:'Tes dépenses', s:'100 % pour toi', f:o=>o.it.type==='chg' && o.it.who==='M'},
+    {t:'Revenus partagés 50/50', s:'ta moitié est déduite', f:o=>o.it.type==='rev'}
+  ].map(g=>({...g, L:L.filter(g.f)})).filter(g=>g.L.length);
+  G.forEach(g=>g.sum = r2(g.L.reduce((a,o)=>a+o.part,0)));
+  const aSum = r2(A.reduce((a,x)=>a+x.amount,0));
+  // Synthèse
+  doc.setTextColor(0,0,0); doc.setFont('helvetica','bold'); doc.setFontSize(13); doc.text('En résumé', X0, y); y += 4;
+  const lines = G.map(g=>[g.t, g.sum]);
+  if(A.length) lines.push(['Opérations ajoutées', aSum]);
+  if(rep) lines.push(['Report de '+MOIS[(S.m+11)%12].toLowerCase(), rep]);
+  doc.setFillColor(...LIGHT); doc.roundedRect(X0, y, X1-X0, lines.length*8+18, 3, 3, 'F'); y += 8;
+  doc.setFontSize(11);
+  lines.forEach(([l,v])=>{ doc.setFont('helvetica','normal'); doc.setTextColor(60,60,65); doc.text(l, X0+5, y);
+    doc.setTextColor(...(v<0?GREEN:[0,0,0])); doc.text((v<0?'- '+M(-v):M(v)), X1-5, y, {align:'right'}); y += 8; });
+  doc.setDrawColor(200,200,200); doc.line(X0+5, y-4, X1-5, y-4);
+  doc.setFont('helvetica','bold'); doc.setFontSize(13); doc.setTextColor(...DARK);
+  doc.text('Total à payer le '+pay, X0+5, y+3); doc.setFontSize(15); doc.text(M(Math.max(due,0)), X1-5, y+3, {align:'right'});
+  y += 18;
+  // Détail
+  const table = (g) => {
+    need(26);
+    doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.setTextColor(0,0,0); doc.text(g.t, X0, y);
+    doc.setFont('helvetica','normal'); doc.setFontSize(9.5); doc.setTextColor(...GREY); doc.text(g.s, X1, y, {align:'right'}); y += 3;
+    doc.setFillColor(...DARK); doc.rect(X0, y, X1-X0, 7, 'F'); doc.setTextColor(255,255,255); doc.setFont('helvetica','bold'); doc.setFontSize(9);
+    doc.text('Date', X0+3, y+4.8); doc.text('Libellé', X0+30, y+4.8); doc.text('Montant', X1-42, y+4.8, {align:'right'}); doc.text('Ta part', X1-3, y+4.8, {align:'right'}); y += 7;
+    doc.setFont('helvetica','normal'); doc.setFontSize(10);
+    g.L.forEach((o,i)=>{ need(8);
+      if(i%2) { doc.setFillColor(...LIGHT); doc.rect(X0, y, X1-X0, 7, 'F'); }
+      doc.setTextColor(60,60,65); doc.text(o.noDate ? '—' : dShort(o.date).replace(/ \d{4}$/,''), X0+3, y+4.8);
+      doc.setTextColor(0,0,0); doc.text(String(o.it.label).slice(0,48), X0+30, y+4.8);
+      doc.setTextColor(...GREY); doc.text(M(o.amount), X1-42, y+4.8, {align:'right'});
+      doc.setTextColor(...(o.part<0?GREEN:[0,0,0])); doc.text(o.part<0?'- '+M(-o.part):M(o.part), X1-3, y+4.8, {align:'right'}); y += 7; });
+    doc.setDrawColor(...DARK); doc.line(X0, y, X1, y); y += 5;
+    doc.setFont('helvetica','bold'); doc.setTextColor(0,0,0); doc.text('Sous-total', X0+3, y); doc.text(g.sum<0?'- '+M(-g.sum):M(g.sum), X1-3, y, {align:'right'}); y += 12;
+  };
+  G.forEach(table);
+  if(A.length) table({t:'Opérations ajoutées', s:'corrections', sum:aSum, L:A.map(a=>({noDate:true, date:iso(S.y,S.m,1), it:{label:a.label}, amount:Math.abs(a.amount), part:a.amount}))});
+  // Pied de page
+  const n = doc.getNumberOfPages();
+  for(let i=1;i<=n;i++){ doc.setPage(i); doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.setTextColor(...GREY);
+    doc.text('Part famille : '+pctTxt()+' · Charges 50/50 : la moitié · Revenus 50/50 : moitié déduite', X0, 290);
+    doc.text('Page '+i+'/'+n, X1, 290, {align:'right'}); }
+  const name = 'Recapitulatif-'+MOIS[S.m]+'-'+S.y+'.pdf';
+  const blob = doc.output('blob'), file = new File([blob], name, {type:'application/pdf'});
+  try{ if(navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share({files:[file], title:'Récapitulatif '+mois}); return; } }catch(e){ if(e && e.name==='AbortError') return; }
+  doc.save(name); toast('PDF téléchargé');
+}
 function melText(){
   const {L, A, total, rep, due} = melanieMonth(S.y, S.m);
   const rate = it => it.who==='M' ? '100 %' : it.who==='H' ? '50 %' : pctTxt();
@@ -645,6 +721,7 @@ document.addEventListener('click', async e=>{
       D.items = D.items.filter(x=>x.id!==S.sheet.id);
       for(const o of [D.moves, D.amts, D.done]) for(const k of Object.keys(o)) if(k.startsWith(S.sheet.id+'|')) delete o[k];
       save(); S.sheet = null; toast('Supprimé'); break;
+    case 'melpdf': melPdf(); return;
     case 'sharemel': { const txt = melText();
       try{ if(navigator.share){ await navigator.share({title:'Récapitulatif', text:txt}); return; } }catch(err){ if(err && err.name==='AbortError') return; }
       try{ await navigator.clipboard.writeText(txt); toast('Récapitulatif copié'); }catch(err){ toast('Copie impossible'); } return; }
