@@ -128,7 +128,8 @@ function load(){
   if(!d || !Array.isArray(d.items)) d = {v:2, items:[]};
   d.moves = d.moves || {};          // opérations déplacées : "id|date prévue" -> nouvelle date
   if(d.pct == null) d.pct = 26.803;
-  d.paid = d.paid || {};            // ce que Mélanie a réellement payé : 'AAAA-MM' -> montant // part de Mélanie dans les charges Famille (%)
+  d.paid = d.paid || {};
+  if(!d.melStart){ const t = new Date(); d.melStart = t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-01'; } // remboursement auto à partir de ce mois            // ce que Mélanie a réellement payé : 'AAAA-MM' -> montant // part de Mélanie dans les charges Famille (%)
   d.items.forEach(it=>{ it.freq = it.freq || 'month'; it.who = it.who || 'G'; });
   return d;
 }
@@ -186,7 +187,10 @@ function nominalDates(it, a, b){
   return out;
 }
 // Opérations dont la date RÉELLE tombe dans le mois (une opération déplacée change de jour, voire de mois)
-function occMonth(y, m){
+// Remboursement de Mélanie : revenu automatique le 1er de chaque mois (déplaçable), montant de l'onglet Mélanie
+const MEL = {id:'mel', type:'rev', label:'Remboursement Mélanie', who:'G', freq:'month', virtual:true};
+function melAmount(nom){ const [y,m] = nom.split('-').map(Number); const mm = melanieMonth(y, m-1); const v = mm.paid!=null ? mm.paid : mm.due; return v>0.005 ? r2(v) : 0; }
+function occMonth(y, m, withMel = true){
   const a = iso(y, m-1, 1), b = iso(y, m+2, 0), ms = iso(y,m,1), me = iso(y,m,dim(y,m));
   const out = [];
   for(const it of D.items){
@@ -197,6 +201,13 @@ function occMonth(y, m){
       const amt = amountAt(it, nom); if(amt == null) continue;
       out.push({it, nom, date, amount:amt, moved: !skipped && date !== nom, skipped});
     }
+  }
+  if(withMel) for(let k=-1; k<=1; k++){
+    const nom = iso(y, m+k, 1); if(nom < D.melStart) continue;
+    const mv = D.moves['mel|'+nom]; if(mv === 'skip') continue;
+    const date = mv || nom; if(date < ms || date > me) continue;
+    const amt = melAmount(nom); if(!amt) continue;
+    out.push({it:MEL, nom, date, amount:amt, moved: date !== nom, skipped:false});
   }
   return out.sort((p,q)=>p.date.localeCompare(q.date) || p.it.label.localeCompare(q.it.label));
 }
@@ -211,6 +222,15 @@ function balanceAt(D2){
     const mv = D.moves[it.id+'|'+nom]; if(mv === 'skip') continue;
     const date = mv || nom;
     if(date > lo && date <= hi){ const amt = amountAt(it, nom); if(amt != null) sum += it.type==='rev' ? amt : -amt; }
+  }
+  // remboursements de Mélanie (le 1er, ou à la date où tu les as déplacés)
+  for(let k = -1, d0 = new Date(ly, lm-1, 1); ; k++){
+    const md = new Date(d0.getFullYear(), d0.getMonth()+k, 1), nom = iso(md.getFullYear(), md.getMonth(), 1);
+    if(nom > b || k > 600) break;
+    if(nom < D.melStart) continue;
+    const mv = D.moves['mel|'+nom]; if(mv === 'skip') continue;
+    const date = mv || nom;
+    if(date > lo && date <= hi) sum += melAmount(nom);
   }
   return r2(D.solde.amount + (D2 >= ref ? sum : -sum));
 }
@@ -234,7 +254,7 @@ function soldeInner(){
 
 function melanieMonth(y, m){
   // charges partagées (+) et revenus 50/50 (− la moitié, déduite de ce qu'elle doit)
-  const L = occMonth(y, m).filter(o=>!o.skipped && share(o.it)!==0).map(o=>({...o, part: r2(o.amount*share(o.it))}));
+  const L = occMonth(y, m, false).filter(o=>!o.skipped && share(o.it)!==0).map(o=>({...o, part: r2(o.amount*share(o.it))}));
   const total = r2(L.reduce((s,o)=>s+o.part, 0));
   const rep = carry(y, m), key = iso(y,m,1).slice(0,7);
   return {L, total, rep, due: r2(total + rep), paid: D.paid[key], key};
@@ -244,7 +264,7 @@ function carry(y, m, depth=0){
   if(depth > 36) return 0;
   const p = new Date(y, m-1, 1), py = p.getFullYear(), pm = p.getMonth(), pk = iso(py,pm,1).slice(0,7);
   if(D.paid[pk] == null) return 0;
-  const prev = occMonth(py, pm).filter(o=>!o.skipped && share(o.it)!==0).reduce((s,o)=>s + r2(o.amount*share(o.it)), 0);
+  const prev = occMonth(py, pm, false).filter(o=>!o.skipped && share(o.it)!==0).reduce((s,o)=>s + r2(o.amount*share(o.it)), 0);
   return r2(prev + carry(py, pm, depth+1) - D.paid[pk]);
 }
 function freqTxt(it){
@@ -343,6 +363,7 @@ function melView(){
       : `<button class="row addrow" data-a="paid">Mélanie a payé ce mois</button>`}</div>
   ${L.length ? `<div class="group">${L.map(o=>`<div class="row"><div class="l">${esc(o.it.label)}${pill(o.it)}<div class="s">${dDay(o.date)} · ${o.part<0?'revenu · ':''}${rate(o.it)} de ${eur(o.amount)}</div></div><div class="v ${o.part<0?'pos':''}">${o.part<0?'−'+eur(-o.part):eur(o.part)}</div></div>`).join('')}</div>
     <div class="group"><button class="row addrow" data-a="sharemel" style="justify-content:center">Envoyer le récapitulatif à Mélanie</button></div>` : '<div class="foot" style="margin-top:0">Rien à partager ce mois-ci.</div>'}
+  <div class="foot" style="margin-top:0">Ce montant est ajouté automatiquement à tes revenus le 1er du mois. Pour le décaler (salaire le 2 ou le 3), touche-le dans le calendrier.</div>
   <div class="sh">Réglage</div>
   <div class="group"><div class="row f"><label for="pct">Part Famille</label><input id="pct" inputmode="decimal" value="${String(D.pct).replace('.',',')}"><span style="color:var(--sec)">%</span></div></div>
   <div class="foot">Charges : Mélanie = 100 % · 50/50 = la moitié · Famille = ce pourcentage. Revenus 50/50 : la moitié est déduite.</div>`;
@@ -421,22 +442,22 @@ function commit(){
 
 /* ================= Déplacer une opération ================= */
 function occInner(){
-  const s = S.sheet, it = D.items.find(x=>x.id===s.id); if(!it) return '';
+  const s = S.sheet, it = s.id==='mel' ? MEL : D.items.find(x=>x.id===s.id); if(!it) return '';
   const key = it.id+'|'+s.nom, skipped = D.moves[key]==='skip', cur = skipped ? s.nom : (D.moves[key] || s.nom);
   return `<div class="grab"></div>
     <div class="nav"><button class="link" data-a="cancel">Annuler</button><b>${esc(it.label)}</b><button class="link r" data-a="movesave">OK</button></div>
     <div class="group" style="margin-top:8px">
-      <div class="row"><div class="l">Montant</div><div class="v ${it.type==='rev'?'pos':'neg'}">${eur(amountAt(it, s.nom))}</div></div>
+      <div class="row"><div class="l">Montant</div><div class="v ${it.type==='rev'?'pos':'neg'}">${eur(it.virtual ? melAmount(s.nom) : amountAt(it, s.nom))}</div></div>
       <div class="row"><div class="l">Prévue le</div><div class="v" style="color:var(--sec)">${dDay(s.nom)}</div></div>
       <div class="row f"><label for="m-date">Nouvelle date</label><input type="date" id="m-date" value="${cur}"></div>
     </div>
     <div class="foot">Ne change que cette fois-ci. Les autres ${it.freq==='week'?'semaines':'mois'} restent à leur date habituelle.</div>
     ${cur!==s.nom ? `<div class="group"><button class="row addrow" data-a="moveback" style="justify-content:center">Remettre au ${dDay(s.nom)}</button></div>` : ''}
-    <div class="group">${skipped
+    ${it.virtual ? '<div class="foot">Montant calculé automatiquement dans l\'onglet Mélanie (ou ce qu\'elle a réellement payé, si tu l\'as noté).</div>' : `<div class="group">${skipped
       ? `<button class="row addrow" data-a="unskip" style="justify-content:center">Rétablir cette opération</button>`
-      : `<button class="row danger" data-a="skip">Pas cette fois-ci (annuler ce ${dDay(s.nom)})</button>`}</div>
+      : `<button class="row danger" data-a="skip">Pas cette fois-ci (annuler ce ${dDay(s.nom)})</button>`}</div>`}
     ${share(it)!==0 ? '<div class="foot">Si Mélanie a déjà payé le mois, la différence sera reportée automatiquement sur son prochain paiement.</div>' : ''}
-    <div class="group"><button class="row addrow" data-a="ed" data-id="${it.id}" style="justify-content:center">Modifier ${it.type==='rev'?'ce revenu':'cette charge'} (toutes les dates)</button></div>`;
+    ${it.virtual ? '' : `<div class="group"><button class="row addrow" data-a="ed" data-id="${it.id}" style="justify-content:center">Modifier ${it.type==='rev'?'ce revenu':'cette charge'} (toutes les dates)</button></div>`}`;
 }
 
 function paidInner(){
