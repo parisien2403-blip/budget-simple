@@ -1,4 +1,4 @@
-const CACHE = 'budget-simple-v43';
+const CACHE = 'budget-simple-v44';
 const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './qr.png', './ico/abonnement.png', './ico/assurance.png', './ico/eau.png', './ico/electricite.png', './ico/loyer.png', './ico/banque.png', './ico/cadeaux.png', './ico/caf.png', './ico/pension.png', './ico/courses.png', './ico/dettes.png', './ico/docteur.png', './ico/essence.png', './ico/facture.png', './ico/fastfood.png', './ico/frais.png', './ico/internet.png', './ico/mutuelle.png', './ico/promo.png', './ico/restaurant.png', './ico/salaire.png', './ico/tabac.png', './ico/virement.png'];
 
 self.addEventListener('install', (event) => {

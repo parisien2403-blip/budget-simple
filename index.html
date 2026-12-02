@@ -443,8 +443,16 @@ function carryDetail(y, m){
     for(const [k,v] of Object.entries(now)){ const d = r2(v.part - (snap.parts[k] ? snap.parts[k].part : 0)); if(Math.abs(d) >= .005) lines.push({...v, part:d, tag: snap.parts[k] ? 'modifiée' : 'ajoutée après son paiement'}); }
     for(const [k,v] of Object.entries(snap.parts)) if(!now[k]) lines.push({...v, part:-v.part, tag:'retirée après son paiement'});
   } else {
-    const from = new Date(py, pm, 1).getTime();
-    for(const [k,v] of Object.entries(now)) if(v.o && v.o.it.freq==='once' && uidTime(v.o.it.id) >= from) lines.push({...v, tag:'ajoutée'});
+    // Paiement noté avant cette fonction : on retrouve les derniers achats ajoutés dont le total fait le report,
+    // puis on garde une photo du reste comme « ce qu'elle avait payé ».
+    const rep0 = carry(y, m), cand = Object.entries(now).filter(([k,v])=>v.o && v.o.it.freq==='once' && uidTime(v.o.it.id)).sort((a,b)=>uidTime(b[1].o.it.id)-uidTime(a[1].o.it.id));
+    let acc = 0, pick = null;
+    for(let i=0; i<cand.length; i++){ acc = r2(acc + cand[i][1].part); if(Math.abs(acc - rep0) < .015){ pick = cand.slice(0, i+1); break; } }
+    if(pick){
+      for(const [k,v] of pick) lines.push({...v, tag:'ajoutée après son paiement'});
+      const keep = Object.fromEntries(Object.entries(now).filter(([k])=>!pick.some(p=>p[0]===k)).map(([k,x])=>[k,{label:x.label, date:x.date, part:x.part}]));
+      D.paidSnap[pk] = {at: 0, parts: keep}; save();
+    }
   }
   lines.sort((a,b)=>(a.date||'').localeCompare(b.date||''));
   const rep = carry(y, m), other = r2(rep - lines.reduce((s,l)=>s+l.part, 0));
