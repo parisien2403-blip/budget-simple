@@ -239,6 +239,7 @@ function load(){
   d.paid = d.paid || {};
   d.adj = d.adj || [];
   d.done = d.done || {};
+  d.paidSnap = d.paidSnap || {};    // ce que Mélanie devait au moment où son paiement a été noté (pour expliquer le report)
   d.imgs = d.imgs || {};            // tes images perso (icônes, logo) : id -> image
   d.whos = d.whos || {};            // « pour qui » changé pour une seule fois : "id|date prévue" -> G/M/H/F
   d.hide = d.hide || {};            // opérations supprimées de la liste (une seule fois)
@@ -425,6 +426,30 @@ function carry(y, m, depth=0){
   const prev = occMonth(py, pm, false).filter(o=>!o.skipped && shareO(o)!==0).reduce((s,o)=>s + r2(o.amount*shareO(o)), 0) + D.adj.filter(a=>a.month===pk).reduce((s,a)=>s+a.amount, 0);
   return r2(prev + carry(py, pm, depth+1) - D.paid[pk]);
 }
+// Parts de Mélanie d'un mois, opération par opération (clé -> {label, date, part})
+function melParts(y, m){
+  const pk = iso(y,m,1).slice(0,7), out = {};
+  for(const o of occMonth(y, m, false)) if(!o.skipped && shareO(o)!==0) out[o.it.id+'|'+o.nom] = {label:o.it.label, date:o.date, part:r2(o.amount*shareO(o)), o};
+  for(const a of D.adj.filter(a=>a.month===pk)) out['adj|'+a.id] = {label:a.label+' (ajoutée)', date:null, part:r2(a.amount)};
+  return out;
+}
+const uidTime = id => { const n = parseInt(String(id).slice(0,-5), 36); return n > 1.6e12 && n < 4e12 ? n : 0; };
+// D'où vient le report du mois précédent : ce qui a été ajouté ou changé après son paiement
+function carryDetail(y, m){
+  const p = new Date(y, m-1, 1), py = p.getFullYear(), pm = p.getMonth(), pk = iso(py,pm,1).slice(0,7);
+  if(D.paid[pk] == null) return null;
+  const now = melParts(py, pm), snap = D.paidSnap[pk], lines = [];
+  if(snap){
+    for(const [k,v] of Object.entries(now)){ const d = r2(v.part - (snap.parts[k] ? snap.parts[k].part : 0)); if(Math.abs(d) >= .005) lines.push({...v, part:d, tag: snap.parts[k] ? 'modifiée' : 'ajoutée après son paiement'}); }
+    for(const [k,v] of Object.entries(snap.parts)) if(!now[k]) lines.push({...v, part:-v.part, tag:'retirée après son paiement'});
+  } else {
+    const from = new Date(py, pm, 1).getTime();
+    for(const [k,v] of Object.entries(now)) if(v.o && v.o.it.freq==='once' && uidTime(v.o.it.id) >= from) lines.push({...v, tag:'ajoutée'});
+  }
+  lines.sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+  const rep = carry(y, m), other = r2(rep - lines.reduce((s,l)=>s+l.part, 0));
+  return {lines, other, rep, prevName: MOIS[pm].toLowerCase()};
+}
 function freqTxt(it){
   if(it.freq==='once') return 'le '+dShort(it.start);
   if(it.freq==='week') return 'chaque '+JSEM[it.wd];
@@ -596,6 +621,9 @@ function melView(){
     ${paid!=null
       ? `<button class="row" data-a="paid"><div class="l">Payé par Mélanie ✓</div><div class="v pos">${eur(paid)}</div>${ROW_CH}</button>`
       : `<button class="row addrow" data-a="paid">Mélanie a payé ce mois</button>`}</div>
+  ${(()=>{ const C = rep ? carryDetail(y, m) : null; if(!C || (!C.lines.length && !C.other)) return '';
+    return `<div class="sh">Reporté de ${C.prevName}</div><div class="group">${C.lines.map(l=>`<div class="row">${l.o ? itIco(l.o.it) : ''}<div class="l">${esc(l.label)}${l.o ? pillO(l.o) : ''}<div class="s">${l.date ? dDay(l.date)+' · ' : ''}${l.tag}</div></div><div class="v ${l.part<0?'pos':''}">${l.part<0?'−'+eur(-l.part):'+'+eur(l.part)}</div></div>`).join('')}${C.other ? `<div class="row"><div class="l">${C.lines.length ? 'Autre écart' : 'Écart avec son paiement'}<div class="s">différence entre ce qu'elle devait et ce qu'elle a payé</div></div><div class="v ${C.other<0?'pos':''}">${C.other<0?'−'+eur(-C.other):'+'+eur(C.other)}</div></div>` : ''}<div class="row"><div class="l"><b>Total reporté</b></div><div class="v"><b>${C.rep<0?'−'+eur(-C.rep):'+'+eur(C.rep)}</b></div></div></div>
+    <div class="foot">Dépenses de ${C.prevName} faites après son paiement : elles s'ajoutent à ce mois-ci.</div>`; })()}
   ${L.length ? `<div class="group">${L.map(o=>`<div class="row">${itIco(o.it)}<div class="l">${esc(o.it.label)}${pillO(o)}<div class="s">${dDay(o.date)} · ${o.part<0?'revenu · ':''}${rate({...o.it, who:o.who})} de ${eur(o.amount)}</div></div><div class="v ${o.part<0?'pos':''}">${o.part<0?'−'+eur(-o.part):eur(o.part)}</div></div>`).join('')}</div>
     ` : '<div class="foot" style="margin-top:0">Aucune charge partagée ce mois-ci.</div>'}
   <div class="sh">Opérations ajoutées</div>
@@ -998,8 +1026,8 @@ document.addEventListener('click', async e=>{
     case 'unskip': delete D.moves[S.sheet.id+'|'+S.sheet.nom]; save(); S.sheet = null; toast('Opération rétablie'); break;
     case 'paid': { const mm = melanieMonth(S.y, S.m); S.sheet = {kind:'paid', exists: mm.paid!=null, amount: String(mm.paid!=null ? mm.paid : Math.max(mm.due,0)).replace('.',',')}; break; }
     case 'paidsave': { const v = num(($('#p-amount')||{}).value); if(isNaN(v)){ toast('Indique un montant'); return; }
-      D.paid[iso(S.y,S.m,1).slice(0,7)] = r2(v); save(); S.sheet = null; toast('Paiement enregistré'); break; }
-    case 'paiddel': delete D.paid[iso(S.y,S.m,1).slice(0,7)]; save(); S.sheet = null; toast('Paiement effacé'); break;
+      { const pk = iso(S.y,S.m,1).slice(0,7), mm = melanieMonth(S.y, S.m); D.paid[pk] = r2(v); D.paidSnap[pk] = {at: Date.now(), due: mm.due, parts: Object.fromEntries(Object.entries(melParts(S.y, S.m)).map(([k,x])=>[k,{label:x.label, date:x.date, part:x.part}]))}; } save(); S.sheet = null; toast('Paiement enregistré'); break; }
+    case 'paiddel': delete D.paidSnap[iso(S.y,S.m,1).slice(0,7)]; delete D.paid[iso(S.y,S.m,1).slice(0,7)]; save(); S.sheet = null; toast('Paiement effacé'); break;
     case 'adjnew': S.sheet = {kind:'adj', isNew:true, id:uid(), label:'', amount:'', sign:'+'}; break;
     case 'adjed': { const a = D.adj.find(x=>x.id===b.dataset.id); if(!a) return; S.sheet = {kind:'adj', isNew:false, id:a.id, label:a.label, amount:String(Math.abs(a.amount)).replace('.',','), sign:a.amount<0?'-':'+'}; break; }
     case 'adjsign': S.sheet.label = ($('#a-label')||{}).value ?? S.sheet.label; S.sheet.amount = ($('#a-amount')||{}).value ?? S.sheet.amount; S.sheet.sign = b.dataset.v; break;
