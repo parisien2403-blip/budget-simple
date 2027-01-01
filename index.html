@@ -364,7 +364,8 @@ function melEvents(nom){
   if(L.length){
     const ev = L.map(p=>({date:p.date, amount:r2(p.amount), pay:p}));
     // Reste à verser : prévu le lendemain de son dernier versement (jamais avant demain), pour le suivre au jour le jour
-    const rest = melRest(nom);
+    // seulement pour le dernier mois versé : sinon ce reste est déjà reporté dans le mois suivant
+    const [y1,m1] = nom.split('-').map(Number), nextPk = iso(y1, m1, 1).slice(0,7), rest = D.pays.some(p=>p.month===nextPk) ? 0 : melRest(nom);
     if(rest > 0.005){ const last = L.map(p=>p.date).sort().pop(), [ly,lm,ld] = last.split('-').map(Number), next = iso(ly, lm-1, ld+1), tm = (()=>{ const [a,b,c] = today().split('-').map(Number); return iso(a, b-1, c+1); })();
       ev.push({date: next > tm ? next : tm, amount: rest, rest:true}); }
     return ev;
