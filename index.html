@@ -344,7 +344,7 @@ const ICONS = [
 ];
 const ICO_BY = Object.fromEntries(ICONS.map(x=>[x[0],x]));
 // Icône proposée d'après le libellé, tant que tu n'en as pas choisi
-const GUESS = [[/dette|huissier|recouvrement|[ée]ch[ée]ancier/i,'dettes'],[/salaire|paie|solde\b|prime/i,'salaire'],[/banque de france|synergie|lcl|cr[ée]dit|pr[êe]t/i,'banque'],[/course|leclerc|carrefour|auchan|lidl|intermarch|super ?u\b|aldi/i,'courses'],[/playstation|\bps ?(store|plus|5)/i,'t:ps'],[/essence|carbu|\btotal(energies)?\b|station[- ]service/i,'essence'],[/mc ?do|burger|kfc|fast/i,'fastfood'],[/resto|restaurant/i,'restaurant'],[/tabac|cigar/i,'tabac'],[/cadeau|no[eë]l|anniv/i,'cadeaux'],[/\bcaf\b/i,'caf'],[/pension/i,'pension'],[/rembours|virement|versement/i,'virement'],[/frais|agios|cotisation carte/i,'frais'],[/assurance|allianz|axa|maif|macif|gmf|matmut/i,'assurance'],[/mutuelle/i,'mutuelle'],[/docteur|m[ée]decin|pharma|dentiste/i,'docteur'],[/internet|box|free\b|bouygues/i,'internet'],[/loyer|habitat|logement|hlm/i,'loyer'],[/[ée]lectri|edf|engie|total ?energ/i,'electricite'],[/\beau\b|veolia|saur\b/i,'eau'],[/abonnement|netflix|spotify|disney|deezer|canal/i,'abonnement'],[/facture|gaz/i,'facture'],[/amazon/i,'t:amazon'],[/playstation|\bps ?(store|plus|5)/i,'t:ps'],[/\bsfr\b/i,'t:sfr'],[/\borange\b/i,'t:orange'],[/cdiscount|vinted|temu|shein/i,'promo']];
+const GUESS = [[/dette|huissier|recouvrement|[ée]ch[ée]ancier/i,'dettes'],[/salaire|paie|solde\b|prime/i,'salaire'],[/banque de france|synergie|lcl|cr[ée]dit|pr[êe]t/i,'banque'],[/course|leclerc|carrefour|auchan|lidl|intermarch|super ?u\b|aldi/i,'courses'],[/playstation|\bps ?(store|plus|5)/i,'t:ps'],[/essence|carbu|\btotal(energies)?\b|station[- ]service/i,'essence'],[/mc ?do|burger|kfc|fast/i,'fastfood'],[/resto|restaurant/i,'restaurant'],[/tabac|cigar/i,'tabac'],[/cadeau|no[eë]l|anniv/i,'cadeaux'],[/\bcaf\b/i,'caf'],[/pension/i,'pension'],[/rembours|virement|versement|verser/i,'virement'],[/frais|agios|cotisation carte/i,'frais'],[/assurance|allianz|axa|maif|macif|gmf|matmut/i,'assurance'],[/mutuelle/i,'mutuelle'],[/docteur|m[ée]decin|pharma|dentiste/i,'docteur'],[/internet|box|free\b|bouygues/i,'internet'],[/loyer|habitat|logement|hlm/i,'loyer'],[/[ée]lectri|edf|engie|total ?energ/i,'electricite'],[/\beau\b|veolia|saur\b/i,'eau'],[/abonnement|netflix|spotify|disney|deezer|canal/i,'abonnement'],[/facture|gaz/i,'facture'],[/amazon/i,'t:amazon'],[/playstation|\bps ?(store|plus|5)/i,'t:ps'],[/\bsfr\b/i,'t:sfr'],[/\borange\b/i,'t:orange'],[/cdiscount|vinted|temu|shein/i,'promo']];
 const icoKey = it => it.ico ? (it.ico==='none' ? null : it.ico) : ((GUESS.find(([r])=>r.test(it.label||''))||[])[1] || 't:auto');
 const initials = l => (l||'?').replace(/[^\p{L}\p{N} ]/gu,' ').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase() || '?';
 function icoHTML(k, label, cls='ico'){
@@ -361,10 +361,20 @@ function syncPaid(pk){ const L = D.pays.filter(p=>p.month===pk); if(L.length) D.
 // Ce qui arrive sur ton compte pour un mois de Mélanie : ses versements à leur date, ou le montant prévu le 1er tant que rien n'est versé
 function melEvents(nom){
   const pk = nom.slice(0,7), L = D.pays.filter(p=>p.month===pk);
-  if(L.length) return L.map(p=>({date:p.date, amount:r2(p.amount), pay:p}));
+  if(L.length){
+    const ev = L.map(p=>({date:p.date, amount:r2(p.amount), pay:p}));
+    // Reste à verser : prévu le lendemain de son dernier versement (jamais avant demain), pour le suivre au jour le jour
+    const rest = melRest(nom);
+    if(rest > 0.005){ const last = L.map(p=>p.date).sort().pop(), [ly,lm,ld] = last.split('-').map(Number), next = iso(ly, lm-1, ld+1), tm = (()=>{ const [a,b,c] = today().split('-').map(Number); return iso(a, b-1, c+1); })();
+      ev.push({date: next > tm ? next : tm, amount: rest, rest:true}); }
+    return ev;
+  }
   const mv = D.moves['mel|'+nom]; if(mv === 'skip') return [];
-  const amt = melAmount(nom); return amt ? [{date: mv || nom, amount: amt}] : [];
+  // le reste du mois précédent est déjà prévu à part : on ne le compte pas deux fois
+  const [y0,m0] = nom.split('-').map(Number), prev = iso(y0, m0-2, 1), amt = r2(melAmount(nom) - (D.pays.some(p=>p.month===prev.slice(0,7)) ? Math.max(melRest(prev), 0) : 0));
+  return amt > 0.005 ? [{date: mv || nom, amount: amt}] : [];
 }
+function melRest(nom){ const [y,m] = nom.split('-').map(Number), mm = melanieMonth(y, m-1); return mm.paid!=null ? r2(mm.due - mm.paid) : 0; }
 function melAmount(nom){ const [y,m] = nom.split('-').map(Number); const mm = melanieMonth(y, m-1); const v = mm.paid!=null ? mm.paid : mm.due; return v>0.005 ? r2(v) : 0; }
 function occMonth(y, m, withMel = true){
   const a = iso(y, m-1, 1), b = iso(y, m+2, 0), ms = iso(y,m,1), me = iso(y,m,dim(y,m));
@@ -383,7 +393,8 @@ function occMonth(y, m, withMel = true){
   if(withMel && !SIMPLE()) for(let k=-2; k<=2; k++){
     const nom = iso(y, m+k, 1); if(nom < D.melStart) continue;
     for(const e of melEvents(nom)){ if(e.date < ms || e.date > me) continue;
-      if(e.pay) out.push({it:{...MELPAY, label:'Versement de Mélanie ('+MOIS[Number(nom.slice(5,7))-1].toLowerCase()+')'}, nom:e.pay.id, date:e.date, amount:e.amount, moved:false, skipped:false, who:'G'});
+      if(e.rest) out.push({it:{...MELPAY, id:'melrest', label:'Reste à verser par Mélanie ('+MOIS[Number(nom.slice(5,7))-1].toLowerCase()+')'}, nom:nom.slice(0,7), date:e.date, amount:e.amount, moved:false, skipped:false, who:'G'});
+      else if(e.pay) out.push({it:{...MELPAY, label:'Versement de Mélanie ('+MOIS[Number(nom.slice(5,7))-1].toLowerCase()+')'}, nom:e.pay.id, date:e.date, amount:e.amount, moved:false, skipped:false, who:'G'});
       else out.push({it:MEL, nom, date:e.date, amount:e.amount, moved: e.date !== nom, skipped:false}); }
   }
   return out.sort((p,q)=>p.date.localeCompare(q.date) || p.it.label.localeCompare(q.it.label));
@@ -654,7 +665,7 @@ function melView(){
     ${rep ? `<div class="row"><div class="l">Charges du mois</div><div class="v">${eur(total)}</div></div>
     <div class="row"><div class="l">Report de ${prevName}<div class="s">${rep<0 ? 'elle avait payé '+eur(-rep)+' de trop' : 'il manquait '+eur(rep)}</div></div><div class="v ${rep<0?'pos':''}">${rep<0?'−'+eur(-rep):'+'+eur(rep)}</div></div>` : ''}
     ${D.pays.filter(p=>p.month===key).sort((a,b)=>a.date.localeCompare(b.date)).map(p=>`<button class="row" data-a="payed" data-id="${p.id}"><div class="l">Versement<div class="s">${dDay(p.date)}</div></div><div class="v pos">${eur(p.amount)}</div>${ROW_CH}</button>`).join('')}
-    ${paid!=null ? (()=>{ const rest = r2(due - paid); return `<div class="row"><div class="l"><b>${rest>=0.005 ? 'Reste à verser' : rest<=-0.005 ? 'Versé en trop' : 'Tout est versé ✓'}</b><div class="s">déjà versé ${eur(paid)}${Math.abs(rest)>=0.005 ? ' · reporté sur le mois suivant s\'il reste ainsi' : ''}</div></div><div class="v ${rest<=0?'pos':''}"><b>${Math.abs(rest)>=0.005 ? eur(Math.abs(rest)) : ''}</b></div></div>`; })() : ''}
+    ${paid!=null ? (()=>{ const rest = r2(due - paid); return `<div class="row"><div class="l"><b>${rest>=0.005 ? 'Reste à verser' : rest<=-0.005 ? 'Versé en trop' : 'Tout est versé ✓'}</b><div class="s">déjà versé ${eur(paid)}${Math.abs(rest)>=0.005 ? ' · prévu le lendemain de son dernier versement' : ''}</div></div><div class="v ${rest<=0?'pos':''}"><b>${Math.abs(rest)>=0.005 ? eur(Math.abs(rest)) : ''}</b></div></div>`; })() : ''}
     <button class="row addrow" data-a="paid">${paid!=null ? 'Ajouter un versement' : 'Mélanie a versé…'}</button></div>
   ${(()=>{ const C = rep ? carryDetail(y, m) : null; if(!C || (!C.lines.length && !C.other)) return '';
     return `<div class="sh">Reporté de ${C.prevName}</div><div class="group">${C.lines.map(l=>`<div class="row">${l.o ? itIco(l.o.it) : ''}<div class="l">${esc(l.label)}${l.o ? pillO(l.o) : ''}<div class="s">${l.date ? dDay(l.date)+' · ' : ''}${l.tag}</div></div><div class="v ${l.part<0?'pos':''}">${l.part<0?'−'+eur(-l.part):'+'+eur(l.part)}</div></div>`).join('')}${C.other ? `<div class="row"><div class="l">${C.lines.length ? 'Autre écart' : 'Écart avec son paiement'}<div class="s">différence entre ce qu'elle devait et ce qu'elle a payé</div></div><div class="v ${C.other<0?'pos':''}">${C.other<0?'−'+eur(-C.other):'+'+eur(C.other)}</div></div>` : ''}<div class="row"><div class="l"><b>Total reporté</b></div><div class="v"><b>${C.rep<0?'−'+eur(-C.rep):'+'+eur(C.rep)}</b></div></div></div>
@@ -1026,7 +1037,8 @@ document.addEventListener('click', async e=>{
     case 'new': openEditor(null); return;
     case 'newday': { const t = b.dataset.t; openEditor(null, {type:t, freq:'once', start:S.sel, wd:wdOf(S.sel), day:String(+S.sel.slice(8))}); return; }
     case 'ed': { const it = D.items.find(x=>x.id===b.dataset.id); if(it){ S.tab = it.type; S.sheet = null; openEditor(it); } return; }
-    case 'occ': if(b.dataset.id==='melpay'){ const p = D.pays.find(x=>x.id===b.dataset.nom); if(p){ S.sheet = {kind:'paid', isNew:false, id:p.id, month:p.month, date:p.date, amount:String(p.amount).replace('.',',')}; } break; }
+    case 'occ': if(b.dataset.id==='melrest'){ const pk = b.dataset.nom, [py,pm] = pk.split('-').map(Number), rest = melRest(pk+'-01'); S.sheet = {kind:'paid', isNew:true, id:uid(), month:pk, date:today(), amount: rest>0 ? String(rest).replace('.',',') : ''}; break; }
+      if(b.dataset.id==='melpay'){ const p = D.pays.find(x=>x.id===b.dataset.nom); if(p){ S.sheet = {kind:'paid', isNew:false, id:p.id, month:p.month, date:p.date, amount:String(p.amount).replace('.',',')}; } break; }
       S.sheet = {kind:'occ', id:b.dataset.id, nom:b.dataset.nom}; break;
     case 'owho': { const ma = $('#m-amount'), md = $('#m-date'); if(ma) S.sheet.amtv = ma.value; if(md) S.sheet.datev = md.value; S.sheet.who = b.dataset.v; break; }
     case 'occdel': { const k = S.sheet.id+'|'+S.sheet.nom, it = D.items.find(x=>x.id===S.sheet.id);
