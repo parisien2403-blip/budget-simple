@@ -246,6 +246,8 @@ function load(){
   d.moves = d.moves || {};          // opérations déplacées : "id|date prévue" -> nouvelle date
   if(d.pct == null) d.pct = 26.803;
   d.paid = d.paid || {};
+  d.pays = d.pays || null;          // versements de Mélanie : [{id, month:'AAAA-MM', date, amount}] ; d.paid[mois] = leur total
+  if(!d.pays){ d.pays = Object.entries(d.paid).map(([pk,v])=>({id:'p'+pk, month:pk, date:(d.moves && d.moves['mel|'+pk+'-01'] && d.moves['mel|'+pk+'-01']!=='skip') ? d.moves['mel|'+pk+'-01'] : pk+'-01', amount:v})); }
   d.adj = d.adj || [];
   d.done = d.done || {};
   d.paidSnap = d.paidSnap || {};    // ce que Mélanie devait au moment où son paiement a été noté (pour expliquer le report)
@@ -342,7 +344,7 @@ const ICONS = [
 ];
 const ICO_BY = Object.fromEntries(ICONS.map(x=>[x[0],x]));
 // Icône proposée d'après le libellé, tant que tu n'en as pas choisi
-const GUESS = [[/dette|huissier|recouvrement|[ée]ch[ée]ancier/i,'dettes'],[/salaire|paie|solde\b|prime/i,'salaire'],[/banque de france|synergie|lcl|cr[ée]dit|pr[êe]t/i,'banque'],[/course|leclerc|carrefour|auchan|lidl|intermarch|super ?u\b|aldi/i,'courses'],[/playstation|\bps ?(store|plus|5)/i,'t:ps'],[/essence|carbu|\btotal(energies)?\b|station[- ]service/i,'essence'],[/mc ?do|burger|kfc|fast/i,'fastfood'],[/resto|restaurant/i,'restaurant'],[/tabac|cigar/i,'tabac'],[/cadeau|no[eë]l|anniv/i,'cadeaux'],[/\bcaf\b/i,'caf'],[/pension/i,'pension'],[/rembours|virement/i,'virement'],[/frais|agios|cotisation carte/i,'frais'],[/assurance|allianz|axa|maif|macif|gmf|matmut/i,'assurance'],[/mutuelle/i,'mutuelle'],[/docteur|m[ée]decin|pharma|dentiste/i,'docteur'],[/internet|box|free\b|bouygues/i,'internet'],[/loyer|habitat|logement|hlm/i,'loyer'],[/[ée]lectri|edf|engie|total ?energ/i,'electricite'],[/\beau\b|veolia|saur\b/i,'eau'],[/abonnement|netflix|spotify|disney|deezer|canal/i,'abonnement'],[/facture|gaz/i,'facture'],[/amazon/i,'t:amazon'],[/playstation|\bps ?(store|plus|5)/i,'t:ps'],[/\bsfr\b/i,'t:sfr'],[/\borange\b/i,'t:orange'],[/cdiscount|vinted|temu|shein/i,'promo']];
+const GUESS = [[/dette|huissier|recouvrement|[ée]ch[ée]ancier/i,'dettes'],[/salaire|paie|solde\b|prime/i,'salaire'],[/banque de france|synergie|lcl|cr[ée]dit|pr[êe]t/i,'banque'],[/course|leclerc|carrefour|auchan|lidl|intermarch|super ?u\b|aldi/i,'courses'],[/playstation|\bps ?(store|plus|5)/i,'t:ps'],[/essence|carbu|\btotal(energies)?\b|station[- ]service/i,'essence'],[/mc ?do|burger|kfc|fast/i,'fastfood'],[/resto|restaurant/i,'restaurant'],[/tabac|cigar/i,'tabac'],[/cadeau|no[eë]l|anniv/i,'cadeaux'],[/\bcaf\b/i,'caf'],[/pension/i,'pension'],[/rembours|virement|versement/i,'virement'],[/frais|agios|cotisation carte/i,'frais'],[/assurance|allianz|axa|maif|macif|gmf|matmut/i,'assurance'],[/mutuelle/i,'mutuelle'],[/docteur|m[ée]decin|pharma|dentiste/i,'docteur'],[/internet|box|free\b|bouygues/i,'internet'],[/loyer|habitat|logement|hlm/i,'loyer'],[/[ée]lectri|edf|engie|total ?energ/i,'electricite'],[/\beau\b|veolia|saur\b/i,'eau'],[/abonnement|netflix|spotify|disney|deezer|canal/i,'abonnement'],[/facture|gaz/i,'facture'],[/amazon/i,'t:amazon'],[/playstation|\bps ?(store|plus|5)/i,'t:ps'],[/\bsfr\b/i,'t:sfr'],[/\borange\b/i,'t:orange'],[/cdiscount|vinted|temu|shein/i,'promo']];
 const icoKey = it => it.ico ? (it.ico==='none' ? null : it.ico) : ((GUESS.find(([r])=>r.test(it.label||''))||[])[1] || 't:auto');
 const initials = l => (l||'?').replace(/[^\p{L}\p{N} ]/gu,' ').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase() || '?';
 function icoHTML(k, label, cls='ico'){
@@ -354,6 +356,15 @@ function icoHTML(k, label, cls='ico'){
 }
 const itIco = it => icoHTML(icoKey(it), it.label);
 const MEL = {id:'mel', type:'rev', label:'Remboursement Mélanie', who:'G', freq:'month', virtual:true};
+const MELPAY = {id:'melpay', type:'rev', label:'Versement de Mélanie', freq:'once', who:'G', virtual:true, paliers:[{from:'2000-01-01', amount:0}]};
+function syncPaid(pk){ const L = D.pays.filter(p=>p.month===pk); if(L.length) D.paid[pk] = r2(L.reduce((s,p)=>s+p.amount,0)); else delete D.paid[pk]; }
+// Ce qui arrive sur ton compte pour un mois de Mélanie : ses versements à leur date, ou le montant prévu le 1er tant que rien n'est versé
+function melEvents(nom){
+  const pk = nom.slice(0,7), L = D.pays.filter(p=>p.month===pk);
+  if(L.length) return L.map(p=>({date:p.date, amount:r2(p.amount), pay:p}));
+  const mv = D.moves['mel|'+nom]; if(mv === 'skip') return [];
+  const amt = melAmount(nom); return amt ? [{date: mv || nom, amount: amt}] : [];
+}
 function melAmount(nom){ const [y,m] = nom.split('-').map(Number); const mm = melanieMonth(y, m-1); const v = mm.paid!=null ? mm.paid : mm.due; return v>0.005 ? r2(v) : 0; }
 function occMonth(y, m, withMel = true){
   const a = iso(y, m-1, 1), b = iso(y, m+2, 0), ms = iso(y,m,1), me = iso(y,m,dim(y,m));
@@ -369,12 +380,11 @@ function occMonth(y, m, withMel = true){
       out.push({it, nom, date, amount:amt, base, who: D.whos[it.id+'|'+nom] || it.who, changed: ov != null && ov !== base, moved: !skipped && date !== nom, skipped});
     }
   }
-  if(withMel && !SIMPLE()) for(let k=-1; k<=1; k++){
+  if(withMel && !SIMPLE()) for(let k=-2; k<=2; k++){
     const nom = iso(y, m+k, 1); if(nom < D.melStart) continue;
-    const mv = D.moves['mel|'+nom]; if(mv === 'skip') continue;
-    const date = mv || nom; if(date < ms || date > me) continue;
-    const amt = melAmount(nom); if(!amt) continue;
-    out.push({it:MEL, nom, date, amount:amt, moved: date !== nom, skipped:false});
+    for(const e of melEvents(nom)){ if(e.date < ms || e.date > me) continue;
+      if(e.pay) out.push({it:{...MELPAY, label:'Versement de Mélanie ('+MOIS[Number(nom.slice(5,7))-1].toLowerCase()+')'}, nom:e.pay.id, date:e.date, amount:e.amount, moved:false, skipped:false, who:'G'});
+      else out.push({it:MEL, nom, date:e.date, amount:e.amount, moved: e.date !== nom, skipped:false}); }
   }
   return out.sort((p,q)=>p.date.localeCompare(q.date) || p.it.label.localeCompare(q.it.label));
 }
@@ -393,11 +403,9 @@ function balanceAt(D2){
   // remboursements de Mélanie (le 1er, ou à la date où tu les as déplacés)
   if(!SIMPLE()) for(let k = -1, d0 = new Date(ly, lm-1, 1); ; k++){
     const md = new Date(d0.getFullYear(), d0.getMonth()+k, 1), nom = iso(md.getFullYear(), md.getMonth(), 1);
-    if(nom > b || k > 600) break;
+    if(nom > iso(hy, hm+2, 0) || k > 600) break;
     if(nom < D.melStart) continue;
-    const mv = D.moves['mel|'+nom]; if(mv === 'skip') continue;
-    const date = mv || nom;
-    if(date > lo && date <= hi) sum += melAmount(nom);
+    for(const e of melEvents(nom)) if(e.date > lo && e.date <= hi) sum += e.amount;
   }
   return r2(D.solde.amount + (D2 >= ref ? sum : -sum));
 }
@@ -637,7 +645,7 @@ function listView(){
 }
 
 function melView(){
-  const {y, m} = S, {L, A, total, rep, due, paid} = melanieMonth(y, m);
+  const {y, m} = S, {L, A, total, rep, due, paid, key} = melanieMonth(y, m);
   const prevName = MOIS[(m+11)%12].toLowerCase();
   const rate = it => it.who==='M' ? '100 %' : it.who==='H' ? '50 %' : pctTxt();
   const nC = L.filter(o=>o.part>0).length, nR = L.length - nC;
@@ -645,9 +653,9 @@ function melView(){
   <div class="group sum"><div class="row"><div class="l"><b>Mélanie te doit</b><div class="s">${nC} charge${nC>1?'s':''} partagée${nC>1?'s':''}${A.length?` · ${A.length} ajoutée${A.length>1?'s':''}`:''}${nR?` · ${nR} revenu${nR>1?'s':''} 50/50 déduit${nR>1?'s':''}`:''}</div></div><div class="v" style="color:#DB2777;font-size:22px"><b>${eur(rep ? due : total)}</b></div></div>
     ${rep ? `<div class="row"><div class="l">Charges du mois</div><div class="v">${eur(total)}</div></div>
     <div class="row"><div class="l">Report de ${prevName}<div class="s">${rep<0 ? 'elle avait payé '+eur(-rep)+' de trop' : 'il manquait '+eur(rep)}</div></div><div class="v ${rep<0?'pos':''}">${rep<0?'−'+eur(-rep):'+'+eur(rep)}</div></div>` : ''}
-    ${paid!=null
-      ? `<button class="row" data-a="paid"><div class="l">Payé par Mélanie ✓</div><div class="v pos">${eur(paid)}</div>${ROW_CH}</button>`
-      : `<button class="row addrow" data-a="paid">Mélanie a payé ce mois</button>`}</div>
+    ${D.pays.filter(p=>p.month===key).sort((a,b)=>a.date.localeCompare(b.date)).map(p=>`<button class="row" data-a="payed" data-id="${p.id}"><div class="l">Versement<div class="s">${dDay(p.date)}</div></div><div class="v pos">${eur(p.amount)}</div>${ROW_CH}</button>`).join('')}
+    ${paid!=null ? (()=>{ const rest = r2(due - paid); return `<div class="row"><div class="l"><b>${rest>=0.005 ? 'Reste à verser' : rest<=-0.005 ? 'Versé en trop' : 'Tout est versé ✓'}</b><div class="s">déjà versé ${eur(paid)}${Math.abs(rest)>=0.005 ? ' · reporté sur le mois suivant s\'il reste ainsi' : ''}</div></div><div class="v ${rest<=0?'pos':''}"><b>${Math.abs(rest)>=0.005 ? eur(Math.abs(rest)) : ''}</b></div></div>`; })() : ''}
+    <button class="row addrow" data-a="paid">${paid!=null ? 'Ajouter un versement' : 'Mélanie a versé…'}</button></div>
   ${(()=>{ const C = rep ? carryDetail(y, m) : null; if(!C || (!C.lines.length && !C.other)) return '';
     return `<div class="sh">Reporté de ${C.prevName}</div><div class="group">${C.lines.map(l=>`<div class="row">${l.o ? itIco(l.o.it) : ''}<div class="l">${esc(l.label)}${l.o ? pillO(l.o) : ''}<div class="s">${l.date ? dDay(l.date)+' · ' : ''}${l.tag}</div></div><div class="v ${l.part<0?'pos':''}">${l.part<0?'−'+eur(-l.part):'+'+eur(l.part)}</div></div>`).join('')}${C.other ? `<div class="row"><div class="l">${C.lines.length ? 'Autre écart' : 'Écart avec son paiement'}<div class="s">différence entre ce qu'elle devait et ce qu'elle a payé</div></div><div class="v ${C.other<0?'pos':''}">${C.other<0?'−'+eur(-C.other):'+'+eur(C.other)}</div></div>` : ''}<div class="row"><div class="l"><b>Total reporté</b></div><div class="v"><b>${C.rep<0?'−'+eur(-C.rep):'+'+eur(C.rep)}</b></div></div></div>
     <div class="foot">Dépenses de ${C.prevName} faites après son paiement : elles s'ajoutent à ce mois-ci.</div>`; })()}
@@ -658,7 +666,7 @@ function melView(){
     <button class="row addrow" data-a="adjnew">Ajouter une opération</button></div>
   <div class="foot">Pour corriger ce qu'elle te doit ce mois-ci (dépenses oubliées, avance…). Ça ne change pas ton budget.</div>
   ${L.length || A.length ? '<div class="group"><button class="row addrow" data-a="melpdf" style="justify-content:center"><b>Récapitulatif PDF pour Mélanie</b></button><button class="row addrow" data-a="sharemel" style="justify-content:center">Envoyer en message texte</button></div>' : ''}
-  <div class="foot" style="margin-top:0">Ce montant est ajouté automatiquement à tes revenus le 1er du mois. Pour le décaler (salaire le 2 ou le 3), touche-le dans le calendrier.</div>
+  <div class="foot" style="margin-top:0">Tant qu'aucun versement n'est noté, ce montant est prévu dans tes revenus le 1er du mois (touche-le dans le calendrier pour le décaler). Dès qu'elle verse, ajoute chaque versement : ils apparaissent à leur vraie date.</div>
   ${SIMPLE() ? '' : `<div class="foot">Part Famille : ${pctTxt()} (modifiable dans Réglages).</div>`}`;
 }
 
@@ -760,12 +768,15 @@ function occInner(){
 }
 
 function paidInner(){
-  const s = S.sheet;
+  const s = S.sheet, [py, pm] = s.month.split('-').map(Number);
   return `<div class="grab"></div>
-    <div class="nav"><button class="link" data-a="cancel">Annuler</button><b>Paiement de Mélanie</b><button class="link r" data-a="paidsave">OK</button></div>
-    <div class="group" style="margin-top:8px"><div class="row f"><label for="p-amount">${MOIS[S.m]} ${S.y}</label><input id="p-amount" inputmode="decimal" value="${esc(s.amount)}"></div></div>
-    <div class="foot">Ce qu'elle t'a réellement versé pour ce mois. Si une charge change après son paiement (annulée, ajoutée…), la différence passe sur le mois suivant.</div>
-    ${s.exists ? '<div class="group"><button class="row danger" data-a="paiddel">Effacer ce paiement</button></div>' : ''}`;
+    <div class="nav"><button class="link" data-a="cancel">Annuler</button><b>${s.isNew?'Nouveau versement':'Versement'}</b><button class="link r" data-a="paidsave">${s.isNew?'Ajouter':'OK'}</button></div>
+    <div class="group" style="margin-top:8px">
+      <div class="row f"><label for="p-amount">Montant</label><input id="p-amount" inputmode="decimal" placeholder="0,00 €" value="${esc(s.amount)}"></div>
+      <div class="row f"><label for="p-date">Versé le</label><input type="date" id="p-date" value="${s.date}"></div>
+      <div class="row"><div class="l">Pour le mois de</div><div class="v" style="font-weight:500">${MOIS[pm-1]} ${py}</div></div></div>
+    <div class="foot">Ce qu'elle t'a réellement versé. Il apparaît dans ton calendrier à cette date. Si le total du mois ne fait pas ce qu'elle devait, la différence passe sur le mois suivant.</div>
+    ${s.isNew ? '' : '<div class="group"><button class="row danger" data-a="paiddel">Supprimer ce versement</button></div>'}`;
 }
 function adjInner(){
   const s = S.sheet;
@@ -1015,7 +1026,8 @@ document.addEventListener('click', async e=>{
     case 'new': openEditor(null); return;
     case 'newday': { const t = b.dataset.t; openEditor(null, {type:t, freq:'once', start:S.sel, wd:wdOf(S.sel), day:String(+S.sel.slice(8))}); return; }
     case 'ed': { const it = D.items.find(x=>x.id===b.dataset.id); if(it){ S.tab = it.type; S.sheet = null; openEditor(it); } return; }
-    case 'occ': S.sheet = {kind:'occ', id:b.dataset.id, nom:b.dataset.nom}; break;
+    case 'occ': if(b.dataset.id==='melpay'){ const p = D.pays.find(x=>x.id===b.dataset.nom); if(p){ S.sheet = {kind:'paid', isNew:false, id:p.id, month:p.month, date:p.date, amount:String(p.amount).replace('.',',')}; } break; }
+      S.sheet = {kind:'occ', id:b.dataset.id, nom:b.dataset.nom}; break;
     case 'owho': { const ma = $('#m-amount'), md = $('#m-date'); if(ma) S.sheet.amtv = ma.value; if(md) S.sheet.datev = md.value; S.sheet.who = b.dataset.v; break; }
     case 'occdel': { const k = S.sheet.id+'|'+S.sheet.nom, it = D.items.find(x=>x.id===S.sheet.id);
       if(it && it.freq==='once'){ D.items = D.items.filter(x=>x!==it); for(const o of [D.moves,D.amts,D.done,D.whos,D.hide]) for(const kk of Object.keys(o)) if(kk.startsWith(it.id+'|')) delete o[kk]; }
@@ -1051,10 +1063,16 @@ document.addEventListener('click', async e=>{
     case 'tick': { const k = b.dataset.k; if(D.done[k]) delete D.done[k]; else D.done[k] = true; save(); break; }
     case 'skip': D.moves[S.sheet.id+'|'+S.sheet.nom] = 'skip'; save(); S.sheet = null; toast('Annulée cette fois-ci'); break;
     case 'unskip': delete D.moves[S.sheet.id+'|'+S.sheet.nom]; save(); S.sheet = null; toast('Opération rétablie'); break;
-    case 'paid': { const mm = melanieMonth(S.y, S.m); S.sheet = {kind:'paid', exists: mm.paid!=null, amount: String(mm.paid!=null ? mm.paid : Math.max(mm.due,0)).replace('.',',')}; break; }
-    case 'paidsave': { const v = num(($('#p-amount')||{}).value); if(isNaN(v)){ toast('Indique un montant'); return; }
-      { const pk = iso(S.y,S.m,1).slice(0,7), mm = melanieMonth(S.y, S.m); D.paid[pk] = r2(v); D.paidSnap[pk] = {at: Date.now(), due: mm.due, parts: Object.fromEntries(Object.entries(melParts(S.y, S.m)).map(([k,x])=>[k,{label:x.label, date:x.date, part:x.part}]))}; } save(); S.sheet = null; toast('Paiement enregistré'); break; }
-    case 'paiddel': delete D.paidSnap[iso(S.y,S.m,1).slice(0,7)]; delete D.paid[iso(S.y,S.m,1).slice(0,7)]; save(); S.sheet = null; toast('Paiement effacé'); break;
+    case 'paid': { const pk = iso(S.y,S.m,1).slice(0,7), mm = melanieMonth(S.y, S.m), rest = r2(mm.due - (mm.paid||0)), td = today();
+      S.sheet = {kind:'paid', isNew:true, id:uid(), month:pk, date: td.slice(0,7)===pk || td > pk ? td : pk+'-01', amount: rest>0 ? String(rest).replace('.',',') : ''}; break; }
+    case 'payed': { const p = D.pays.find(x=>x.id===b.dataset.id); if(!p) return; S.sheet = {kind:'paid', isNew:false, id:p.id, month:p.month, date:p.date, amount:String(p.amount).replace('.',',')}; break; }
+    case 'paidsave': { const s = S.sheet, v = num(($('#p-amount')||{}).value), dt = ($('#p-date')||{}).value; if(isNaN(v) || v<=0){ toast('Indique un montant'); return; } if(!dt){ toast('Indique la date'); return; }
+      const [py, pm] = s.month.split('-').map(Number), mm = melanieMonth(py, pm-1);
+      const p = D.pays.find(x=>x.id===s.id); if(p){ p.amount = r2(v); p.date = dt; } else D.pays.push({id:s.id, month:s.month, date:dt, amount:r2(v)});
+      syncPaid(s.month);
+      D.paidSnap[s.month] = {at: Date.now(), due: mm.due, parts: Object.fromEntries(Object.entries(melParts(py, pm-1)).map(([k,x])=>[k,{label:x.label, date:x.date, part:x.part}]))};
+      save(); S.sheet = null; toast('Versement enregistré'); break; }
+    case 'paiddel': { const s = S.sheet; D.pays = D.pays.filter(x=>x.id!==s.id); syncPaid(s.month); if(D.paid[s.month]==null) delete D.paidSnap[s.month]; save(); S.sheet = null; toast('Versement supprimé'); break; }
     case 'adjnew': S.sheet = {kind:'adj', isNew:true, id:uid(), label:'', amount:'', sign:'+'}; break;
     case 'adjed': { const a = D.adj.find(x=>x.id===b.dataset.id); if(!a) return; S.sheet = {kind:'adj', isNew:false, id:a.id, label:a.label, amount:String(Math.abs(a.amount)).replace('.',','), sign:a.amount<0?'-':'+'}; break; }
     case 'adjsign': S.sheet.label = ($('#a-label')||{}).value ?? S.sheet.label; S.sheet.amount = ($('#a-amount')||{}).value ?? S.sheet.amount; S.sheet.sign = b.dataset.v; break;
